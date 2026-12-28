@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <!-- La CSP impide que la app envíe datos a cualquier servidor externo. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
-  <meta name="theme-color" content="#0b0f14">
-  <meta name="color-scheme" content="dark">
+  <!-- Única conexión externa permitida: Open Food Facts, y solo al presionar Buscar. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; connect-src 'self' https://world.openfoodfacts.org; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <meta name="theme-color" content="#FAF6F0">
+  <meta name="color-scheme" content="light only">
   <meta name="description" content="MC103: plan personal de composición corporal. Tus datos quedan solo en tu teléfono.">
   <title>MC103</title>
   <link rel="manifest" href="manifest.json">
@@ -19,10 +19,11 @@
     <span class="marca">MC<b>103</b></span>
     <button type="button" class="badge" id="badge" data-accion="tab" data-tab="plan"></button>
     <button type="button" class="icono" data-accion="ajustes" aria-label="Ajustes">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M18.4 5.6l-2.2 2.2M7.8 16.2l-2.2 2.2"/><circle cx="12" cy="12" r="6.2"/></svg>
     </button>
   </header>
 
+  <div class="sub" id="sub"></div>
   <main id="vista" tabindex="-1"><noscript>MC103 necesita JavaScript para funcionar.</noscript></main>
 
   <nav class="nav" aria-label="Secciones">
