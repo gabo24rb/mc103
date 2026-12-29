@@ -3,7 +3,7 @@ import { ALIMENTOS, CATEGORIAS, COMBOS, COMIDAS, EJEMPLOS } from './data-foods.j
 import { CALENTAMIENTO, CARDIO_CASA, EJ, ESTIRAMIENTO, IMAGENES, MODOS, REGLAS, SESIONES, enCasa, equipoDe, imagenDe } from './data-workouts.js';
 import {
   ANIMO, CAMPOS_CONFIG, CAMPOS_CUERPO, CAMPOS_MEDIDAS, DIAS, HABITOS, SECTORES, esquemaEj, habitosDe, sector, MESES, META_RACHA, MOMENTOS, PARTES, TODOS, altaProteina, bajaKcal, cargar, checklist, clave, cumplimiento, diaSemana, difDias,
-  mejorQue, record, records, serieTxt, ejerciciosDe, elegido, opcionesDe, repsDe, sesionElegida, ultimaMedida, esFecha, esc, faseDe, fases, fechaCorta, fmt, fotosDB, grasaNavy, grasas, grupo, guardarEstado, hoy, itemsDia, kcalExtra, EXTRAS, extraDia, ajusteSuave, medallas, mejorRacha, proximaFoto, tendencia,
+  cambioTendencia, serieTendencia, tendenciaEn, tramosPeso, mejorQue, record, records, serieTxt, ejerciciosDe, elegido, opcionesDe, repsDe, sesionElegida, ultimaMedida, esFecha, esc, faseDe, fases, fechaCorta, fmt, fotosDB, grasaNavy, grasas, grupo, guardarEstado, hoy, itemsDia, kcalExtra, EXTRAS, extraDia, ajusteSuave, medallas, mejorRacha, proximaFoto, tendencia,
   leerNum, lunesDe, mayor, medidasActuales, metasDia, metasMacros, metasPara, minutosFuerza, modoDe, movimiento, pesajes, pesoActual, pesoIdeal, pesoMeta,
   pesoPromedio, proteinaMeta, proyeccion, racha, ritmo, sanear, semaforo, semanas, sesionDe, sugerencia, sumarDias, tipoDia, tmb, totales, valido, volumen
 } from './motor.js';
@@ -19,7 +19,7 @@ const SUBS = {
   rutina: [['hoy', 'Hoy'], ['semana', 'Semana'], ['ejercicios', 'Ejercicios'], ['fases', 'Fases'], ['planb', 'Plan B']],
   comida: [['registro', 'Registro'], ['buscar', 'Buscar'], ['mcd', "McDonald's"], ['guia', 'Guía'], ['compras', 'Compras']],
   plan: [['mensual', 'Mensual'], ['semanal', 'Semanal'], ['diario', 'Diario']],
-  progreso: [['diario', 'Diario'], ['semanal', 'Semanal'], ['mensual', 'Mensual'], ['records', 'Récords'], ['medidas', 'Medidas'], ['fotos', 'Fotos'], ['logros', 'Logros']]
+  progreso: [['peso', 'Peso'], ['diario', 'Diario'], ['semanal', 'Semanal'], ['mensual', 'Mensual'], ['records', 'Récords'], ['medidas', 'Medidas'], ['fotos', 'Fotos'], ['logros', 'Logros']]
 };
 const TITULOS = { hoy: 'Hoy', rutina: 'Rutina', comida: 'Comida', plan: 'Plan', progreso: 'Progreso' };
 const comidaPorHora = () => { const h = new Date().getHours(); return h >= 5 && h < 11 ? 'desayuno' : h >= 11 && h < 17 ? 'almuerzo' : 'once'; };
@@ -176,7 +176,7 @@ function abrirRecord(id) {
   const peso = !!x.ayuda || r.h.some((q) => q.mejor.kg > 0), pts = r.h.map((q) => ({ f: q.f, v: peso ? q.mejor.kg : q.mejor.reps })), a = r.h[0].f, z = r.h.at(-1).f, hitos = new Set(r.hitos.map((q) => q.f)), av = avance(r);
   const que = peso ? (x.ayuda ? 'Kilos de ayuda' : 'Kilos de tu mejor serie') : x.seg ? 'Segundos' : 'Repeticiones';
   abrirHoja(x.n, `<div class="record-top"><span aria-hidden="true">🏆</span><div><b class="num">${serieTxt(id, r.mejor)}</b><p class="suave num">${fechaCorta(r.f)}${av ? ` · ${av} desde que partiste` : r.h.length > 1 ? ' · tu marca de partida' : ' · primera sesión'}</p></div></div>
-    ${r.h.length > 1 ? `<h3 class="mt">${que}</h3>${grafico({ desde: a, hasta: z, ejeX: [[a, fechaCorta(a)], [z, fechaCorta(z)]], aria: `${que} por sesión en ${x.n}`, capas: [{ nombre: x.ayuda ? 'Mientras más baja, mejor' : 'Mejor serie de cada sesión', tono: 'verde', puntos: true, fin: true, pts }] })}` : '<p class="nota beige mt">Con tu próxima sesión de este ejercicio aparece el gráfico.</p>'}
+    ${r.h.length > 1 ? `<h3 class="mt">${que}</h3>${grafico({ desde: a, hasta: z, ejeX: [[a, fechaCorta(a)], [z, fechaCorta(z)]], aria: `${que} por sesión en ${x.n}`, unidad: peso ? ' kg' : x.seg ? ' s' : ' reps', capas: [{ nombre: x.ayuda ? 'Mientras más baja, mejor' : 'Mejor serie de cada sesión', tono: 'verde', puntos: true, fin: true, pts }] })}` : '<p class="nota beige mt">Con tu próxima sesión de este ejercicio aparece el gráfico.</p>'}
     <h3 class="mt">Sesiones</h3><ul class="lista">${[...r.h].reverse().slice(0, 12).map((q) => `<li><span style="flex:1">${fechaCorta(q.f)}${hitos.has(q.f) ? ` ${chip('Récord', 'verde')}` : ''}<small class="num">${q.s.map((s) => serieTxt(id, s)).join(', ')}</small></span><button type="button" class="btn chico" data-accion="borrar-sesion" data-id="${id}" data-f="${q.f}" aria-label="Borrar la sesión del ${fechaCorta(q.f)}">Borrar</button></li>`).join('')}</ul>
     <p class="suave mt">Si anotaste mal un peso, borra esa sesión y el récord se recalcula.</p>
     <button type="button" class="btn ancho mt" data-accion="ficha" data-id="${id}">Ver cómo se hace</button>`);
@@ -334,12 +334,22 @@ function planDia(f, pr) {
   if (f <= hoy()) return metasDia(estado, f).kcal;
   return pr.find((p) => p.f === f)?.kcal ?? metasPara(estado, f, tipoDia(estado, f)).kcal;
 }
+/* Metas cortas: tramos ya logrados, el actual con su avance y los que vienen. */
+function tarjetaTramos(act) {
+  const l = tramosPeso(estado);
+  if (!l.length) return '';
+  const i = l.findIndex((t) => !t.f), ok = l.filter((t) => t.f).length;
+  const puntos = `<div class="tramos mt" style="--n:${l.length > 5 ? Math.ceil(l.length / 2) : l.length}">${l.map((t, n) => `<span class="${t.f ? 'verde' : n === i ? 'amarillo' : 'beige'}"><i class="num">${t.f ? '✓' : n + 1}</i><small class="num">${kg(t.v)}</small></span>`).join('')}</div>`;
+  if (i < 0) return `<section class="tarjeta"><div class="fila"><h2>Metas cortas</h2>${chip(`${ok} de ${l.length}`, 'verde')}</div><p class="mt"><b>¡Completaste todos los tramos!</b></p>${puntos}</section>`;
+  const desde = i ? l[i - 1].v : estado.perfil.pesoInicial, falta = Math.max(0, act - l[i].v), t = tendencia(estado), dias = t.lista && t.kgSem < -0.07 ? Math.ceil(falta / -t.kgSem * 7) : null;
+  return `<section class="tarjeta"><div class="fila"><h2>Meta corta: ${kg(l[i].v)} kg</h2>${chip(`${ok} de ${l.length}`, ok ? 'verde' : 'beige')}</div><p class="suave num" style="margin:4px 0 10px">Te faltan ${fmt(falta, 1)} kg.${dias !== null && dias <= 365 ? ` A tu ritmo, cerca del ${fechaCorta(sumarDias(hoy(), dias))}.` : ''}</p>${barra(Math.max(0, desde - act), desde - l[i].v, 'verde', 'Avance del tramo en kg')}${puntos}</section>`;
+}
 const promPeso = (desde, hasta) => { const v = pesajes(estado).filter((f) => f >= desde && f <= hasta).map((f) => estado.logs[f].peso); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
 
 const VISTAS = {
   /* ── Hoy ── */
   'hoy/resumen'() {
-    const f = hoy(), k = estado.config, dias = difDias(f, k.meta), act = pesoActual(estado), ini = estado.perfil.pesoInicial, meta = estado.perfil.metaKg, bajado = ini - act, falta = act - pesoMeta(estado);
+    const f = hoy(), k = estado.config, dias = difDias(f, k.meta), act = tendenciaEn(estado, f) ?? pesoActual(estado), ini = estado.perfil.pesoInicial, meta = estado.perfil.metaKg, bajado = ini - act, falta = act - pesoMeta(estado);
     const t = totales(itemsDia(estado, f)), m = Math.round(metasDia(estado).kcal), p = proteinaMeta(estado), n = mcdSemana(), agua = (estado.logs[f]?.agua ?? 0) * k.vasoMl, s = nombreSesion(f), hecho = !!estado.logs[f]?.mision?.hecho, g = grasas(estado);
     return `<section class="orbita" aria-label="Resumen del día"><svg viewBox="0 0 362 372" preserveAspectRatio="none" aria-hidden="true"><path d="M54 54L308 318M308 54L54 318"/></svg>
       ${esfera({ pct: meta ? bajado / meta : 0, valor: dias > 0 ? dias : dias ? '✓' : '¡Hoy!', etiqueta: dias > 0 ? `${dias === 1 ? 'día' : 'días'} para la boda` : dias ? 'La boda ya pasó' : 'Es la boda', sub: `${fmt(act, 1)} → ${fmt(pesoMeta(estado), 1)} kg<br>${meta ? `${fmt(Math.max(0, bajado / meta * 100))}% de avance` : 'mantención'}`, tono: f < k.inicio ? 'amarillo' : 'verde', tam: 186, d: { accion: 'ir', tab: 'plan', sub: 'mensual' }, aria: `${dias} días para la boda. Peso ${fmt(act, 1)} kg, meta ${fmt(pesoMeta(estado), 1)} kg` }).replace('class="esfera', 'class="grande esfera')}
@@ -504,7 +514,7 @@ const VISTAS = {
       ...[...COMIDAS].sort((a, b) => ['desayuno', 'almuerzo', 'once'].indexOf(a.id) - ['desayuno', 'almuerzo', 'once'].indexOf(b.id)).map((m) => { const it = itemsDe(f, m.id), t = totales(it); return { n: m.nombre, h: it.find((i) => i.hora)?.hora ?? '', d: it.length ? `${fmt(t.kcal)} kcal · ${fmt(t.p)}g proteína` : m.opcional ? 'Opcional' : 'Sin registro', t: it.length ? 'verde' : 'beige' }; }),
       { n: s.nombre, h: l.mision?.hora ?? '', d: l.mision?.hecho ? 'Completado' : 'Pendiente', t: tono(c.x[3]) }, { n: 'Agua', h: '', d: `${c.x[2].v} de ${fmt(k.aguaMl / 1000, 1)} L`, t: tono(c.x[2]) },
       ...(l.extra ?? []).map((x) => ({ n: EXTRAS[x.tipo].n, h: '', d: `${fmt(x.min)} min · +${fmt(x.kcal)} kcal`, t: 'verde' }))];
-    return `${f === hoy() ? X.tarjetaRitmo() : ''}${navega('nav-dia', f === hoy() ? 'Hoy' : `${DIAS[diaSemana(f)]} ${fechaCorta(f)}`, f > inicioVista(), f < hoy())}
+    return `${navega('nav-dia', f === hoy() ? 'Hoy' : `${DIAS[diaSemana(f)]} ${fechaCorta(f)}`, f > inicioVista(), f < hoy())}
     <button type="button" class="btn ancho" data-accion="editar-dia" data-f="${f}">Completar o corregir este día</button>
     <section class="tarjeta"><h2 class="c num" style="margin-bottom:12px">${c.n} de 5 cumplidos</h2><div class="trio">${c.x.map((i) => esfera({ pct: i.pct, valor: i.v, etiqueta: i.n, tono: tono(i), tam: 92 })).join('')}</div></section>
     ${(() => { const q = checklist(estado, f), an = ANIMO.filter(([id]) => l.animo?.[id]); return `<section class="tarjeta"><div class="fila"><h2>Checklist</h2>${chip(`${q.n}/${q.total}, ${Math.round(q.pct * 100)}%`, q.pct >= META_RACHA ? 'verde' : q.n ? 'amarillo' : 'beige')}</div><div class="mt">${barra(q.n, q.total, q.pct >= META_RACHA ? 'verde' : 'amarillo', 'Checklist')}</div><p class="mt">${an.length ? an.map(([id, n, ops]) => chip(`${n}: ${ops[l.animo[id] - 1].toLowerCase()}`, TONO_ANIMO[id === 'hambre' ? 3 - l.animo[id] : l.animo[id] - 1])).join(' ') : '<span class="suave">Sin estado del día anotado.</span>'}</p></section>`; })()}
@@ -520,17 +530,33 @@ const VISTAS = {
       ${prom !== null && antes !== null ? `<p class="suave num">${fmt(Math.abs(prom - antes), 1)} kg ${prom <= antes ? 'menos' : 'más'} que la semana anterior</p>` : ''}
       ${pts.length ? grafico({ desde: l[0], hasta: l[6], ejeX: l.map((d, i) => [d, L7[i]]), aria: `Peso de la semana, promedio ${fmt(prom, 1)} kg`, capas: [{ nombre: 'Promedio', tono: 'beige', raya: true, fin: true, pts: l.map((f) => ({ f, v: prom })) }, { nombre: 'Peso', tono: 'verde', puntos: true, pts }] }) : `<p class="suave mt">Sin pesajes esta semana.</p>${lunes === lunesDe(hoy()) ? '<button type="button" class="btn pri mt" data-accion="ir" data-tab="hoy" data-sub="checklist">Registrar peso</button>' : ''}`}</section>`;
   },
+  'progreso/peso'() {
+    const k = estado.config, ps = pesajes(estado).filter((f) => f <= hoy()), serie = serieTendencia(estado).filter((p) => p.f <= hoy()), reg = estado.logs[hoy()]?.peso;
+    const anotar = `<section class="tarjeta"><h2>${reg ? `Hoy anotaste ${fmt(reg, 1)} kg` : 'Peso de hoy'}</h2>${formLinea('peso', 'peso-prog', `Peso en kg, ej. ${fmt(pesoActual(estado), 1)}`, '', !!reg)}</section>`;
+    if (!ps.length) return `${anotar}<section class="tarjeta c"><h2>Tu tendencia parte con el primer pesaje</h2><p class="suave mt">La balanza sube y baja por agua, sal y comida. Aquí verás tu peso sin esos saltos y la meta dividida en tramos cortos.</p></section>${X.tarjetaRitmo()}`;
+    const act = serie.at(-1).v, dif = estado.logs[ps.at(-1)].peso - act, cambio = (n) => { const c = cambioTendencia(estado, n); return c === null ? '—' : Math.abs(c) < 0.05 ? '0,0' : `${c > 0 ? '+' : '−'}${fmt(Math.abs(c), 1)}`; };
+    const ini = Math.round((act - estado.perfil.pesoInicial) * 10) / 10, dice = Math.abs(dif) < 0.3 ? 'La balanza y tu tendencia van casi iguales.' : dif > 0 ? `La balanza marcó ${fmt(dif, 1)} kg más que tu tendencia. Un salto así suele ser agua, sal o comida, no grasa.` : `La balanza marcó ${fmt(-dif, 1)} kg menos que tu tendencia. Parte puede ser agua: si se mantiene, la tendencia baja también.`;
+    const r = ui.rangoPeso ?? '30', todo = r === 'meta', desde = mayor(ps[0], todo ? ps[0] : sumarDias(hoy(), 1 - Number(r))), d0 = desde > sumarDias(hoy(), -6) ? sumarDias(hoy(), -6) : desde, hasta = todo ? mayor(k.meta, hoy()) : hoy(), n = difDias(d0, hasta);
+    const linea = (f0, f1) => Array.from({ length: Math.max(0, difDias(f0, f1) + 1) }, (_, i) => sumarDias(f0, i));
+    const ejeX = [0, 1, 2, 3].map((i) => sumarDias(d0, Math.round(n * i / 3))).map((f) => [f, fechaCorta(f)]), visibles = serie.filter((p) => p.f >= d0);
+    const capas = [...(estado.perfil.metaKg ? [{ nombre: 'Objetivo', tono: 'beige', raya: true, fin: todo, pts: linea(mayor(d0, k.inicio), hasta < k.meta ? hasta : k.meta).map((f) => ({ f, v: pesoIdeal(estado, f) })) }] : []),
+      ...(todo && hoy() < k.meta ? [{ nombre: 'Proyección con tu meta diaria', tono: 'amarillo', fin: true, pts: proyeccion(estado).map((p) => ({ f: p.f, v: p.peso })) }] : []),
+      { nombre: 'Balanza', tono: 'beige', sueltos: true, puntos: true, pts: visibles.map((p) => ({ f: p.f, v: estado.logs[p.f].peso })) }, { nombre: 'Tendencia', tono: 'verde', fin: !todo, pts: visibles }];
+    return `${anotar}
+    <section class="tarjeta portada">${esfera({ pct: estado.perfil.metaKg ? Math.max(0, -ini) / estado.perfil.metaKg : 1, valor: fmt(act, 1), etiqueta: 'kg de tendencia', tono: 'verde', tam: 132 })}<div><h2>${ini < 0 ? `Llevas ${fmt(-ini, 1)} kg menos` : ini > 0 ? `${fmt(ini, 1)} kg sobre tu inicio` : 'En tu punto de partida'}</h2><p class="suave">${dice}</p></div></section>
+    <section class="tarjeta tres-datos">${[[7, 'en 7 días'], [30, 'en 30 días']].map(([q, t]) => `<div><b class="num">${cambio(q)}</b><span class="suave">kg ${t}</span></div>`).join('')}<div><b class="num">${ps.length}</b><span class="suave">${ps.length === 1 ? 'pesaje' : 'pesajes'}</span></div></section>
+    ${tarjetaTramos(act)}
+    <section class="tarjeta"><h2 style="margin-bottom:12px">Balanza y tendencia</h2>${pildoras([['30', '30 días'], ['90', '90 días'], ['meta', 'Hasta la meta']], r, 'rango-peso', 'arena')}${grafico({ desde: d0, hasta, ejeX, aria: `Tendencia de peso, ahora ${fmt(act, 1)} kg`, capas })}</section>
+    ${X.tarjetaRitmo()}
+    ${cajita('¿Cómo se calcula la tendencia?', 'Junta tus pesajes de los últimos 28 días y da más importancia a los recientes, así un día alto la mueve poco. No hace falta pesarte todos los días, pero con 3 o más por semana es más confiable. Tus calorías siguen usando el promedio de siempre.')}
+    ${ps.length ? `<details class="tarjeta acordeon" data-k="pesos"${abierto('pesos')}><summary>Historial de pesajes (${ps.length})</summary><ul class="lista num pesos">${[...ps].reverse().map((f) => `<li><span>${fechaCorta(f)} ${f.slice(0, 4)}</span><span><b>${fmt(estado.logs[f].peso, 1)} kg</b> <small>tendencia ${fmt(serie.find((p) => p.f === f).v, 1)}</small> <button type="button" class="btn txt" data-accion="borrar-log" data-f="${f}" data-k="peso" aria-label="Borrar peso del ${fechaCorta(f)}">✕</button></span></li>`).join('')}</ul></details>` : ''}`;
+  },
   'progreso/mensual'() {
     const mes = ui.mes ?? hoy().slice(0, 7), [a, m] = mes.split('-').map(Number), n = new Date(Date.UTC(a, m, 0)).getUTCDate(), l = Array.from({ length: n }, (_, i) => `${mes}-${String(i + 1).padStart(2, '0')}`), hueco = (diaSemana(l[0]) + 6) % 7;
-    const k = estado.config, ps = pesajes(estado), desde = ps[0] && ps[0] < k.inicio ? ps[0] : k.inicio, dias = Array.from({ length: difDias(k.inicio, k.meta) + 1 }, (_, i) => sumarDias(k.inicio, i)), pr = proyeccion(estado);
-    const ejeX = []; for (let d = desde; d <= k.meta; d = sumarDias(d, 1)) if (d.endsWith('-01')) ejeX.push([d, MESES[Number(d.slice(5, 7)) - 1]]);
     return `${navega('nav-mes', `${MESES[m - 1]} ${a}`, mes > inicioVista().slice(0, 7), mes < hoy().slice(0, 7))}
     <section class="tarjeta"><div class="siete">${L7.map((d) => `<span class="cab">${d}</span>`).join('')}${'<span></span>'.repeat(hueco)}${l.map((d) => { const c = cumplimiento(estado, d); return punto({ txt: Number(d.slice(8)), tono: c.tono, hoy: d === hoy(), d: { accion: d <= hoy() ? 'detalle-dia' : 'nada', f: d }, aria: `${fechaCorta(d)}: ${d <= hoy() ? `${c.n} de 5` : 'por venir'}` }); }).join('')}</div>
       <div class="mt">${leyendaTonos([['verde', 'Cumplido'], ['amarillo', 'A medias'], ['rojo', 'Bajo'], ['beige', 'Sin registro']])}</div></section>
-    ${X.tarjetaRitmo()}
-    <section class="tarjeta"><h2>Peso real y objetivo</h2>${grafico({ desde, hasta: k.meta, ejeX, aria: `Peso real y objetivo hasta el ${fechaCorta(k.meta)}. Meta ${fmt(pesoMeta(estado), 1)} kg`, capas: [
-        { nombre: 'Objetivo', tono: 'beige', raya: true, fin: true, pts: dias.map((f) => ({ f, v: pesoIdeal(estado, f) })) }, { nombre: 'Proyección con tu meta diaria', tono: 'amarillo', fin: true, pts: pr.map((p) => ({ f: p.f, v: p.peso })) }, { nombre: 'Real', tono: 'verde', puntos: true, pts: ps.map((f) => ({ f, v: estado.logs[f].peso })) }] })}</section>
-    ${ps.length ? `<details class="tarjeta acordeon" data-k="pesos"${abierto('pesos')}><summary>Historial de pesajes (${ps.length})</summary><ul class="lista num">${[...ps].reverse().map((f) => `<li><span>${fechaCorta(f)} ${f.slice(0, 4)}</span><span><b>${fmt(estado.logs[f].peso, 1)} kg</b> <button type="button" class="btn txt" data-accion="borrar-log" data-f="${f}" data-k="peso" aria-label="Borrar peso del ${fechaCorta(f)}">✕</button></span></li>`).join('')}</ul></details>` : ''}`;
+    <button type="button" class="btn ancho" data-accion="ir" data-tab="progreso" data-sub="peso">Ver mi peso y tendencia</button>`;
   },
   'progreso/records'() {
     const l = records(estado).sort((a, b) => b.h.at(-1).f.localeCompare(a.h.at(-1).f) || EJ[a.id].n.localeCompare(EJ[b.id].n));
@@ -1005,6 +1031,7 @@ const ACCIONES = {
   'plato-elegir'(d) { plato.nombre = $('#plato-nombre').value; abrirPorcion(d.id, 'plato'); }, 'plato-quitar'(d) { plato.nombre = $('#plato-nombre').value; plato.items.splice(Number(d.i), 1); abrirPlato(); },
   // Plan y progreso
   semana(d) { ui.semana = Number(d.n); render(); }, 'ver-dias'(d) { ui.lunes = lunesDe(d.f); ui.dia = d.f; ir('plan', 'diario'); }, 'dia-plan'(d) { ui.dia = d.f; render(); },
+  'rango-peso'(d) { ui.rangoPeso = d.id; render(); },
   'editar-dia'(d) { ui.ayer = d.f < hoy() && d.f; ir('hoy', 'checklist'); },
   'detalle-dia'(d) { ui.dia = d.f; ir('progreso', 'diario'); },
   'nav-lunes'(d) { ui.lunes = sumarDias(ui.lunes ?? lunesDe(hoy()), 7 * Number(d.n)); render(); }, 'nav-prog'(d) { ui.progLunes = sumarDias(ui.progLunes ?? lunesDe(hoy()), 7 * Number(d.n)); render(); },
@@ -1042,7 +1069,7 @@ const FORMS = {
     // Si nunca confirmó su peso inicial, el primer pesaje real pasa a ser el punto de partida.
     if (!estado.perfil.pesoConfirmado) Object.assign(estado.perfil, { pesoInicial: v, pesoConfirmado: true });
     form.elements.peso.value = ''; form.elements.peso.blur();
-    if (guardar('logs', 'perfil')) toast(`Peso guardado: ${fmt(v, 1)} kg. Metas recalculadas.`);
+    if (guardar('logs', 'perfil')) toast(`Peso guardado: ${fmt(v, 1)} kg. Tu tendencia: ${fmt(tendenciaEn(estado, hoy()) ?? v, 1)} kg.`);
     render();
   },
   sueno(form) {

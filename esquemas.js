@@ -46,14 +46,14 @@ export function barra(valor, meta, tono, etiqueta) {
 
 /* Gráfico de líneas con lectura táctil. capas: [{ nombre, tono, pts: [{ f, v }], raya, puntos, fin }]. */
 let ultimo = null;
-export function grafico({ desde, hasta, capas, ejeX, aria }) {
+export function grafico({ desde, hasta, capas, ejeX, aria, unidad = ' kg' }) {
   const W = 340, H = 200, L = 32, R = 40, T = 12, B = 24, dias = Math.max(1, difDias(desde, hasta));
   const llenas = capas.map((k) => ({ ...k, pts: k.pts.filter((p) => p.f >= desde && p.f <= hasta) })).filter((k) => k.pts.length);
   const vs = llenas.flatMap((k) => k.pts.map((p) => p.v)), min = Math.min(...vs), max = Math.max(...vs);
   const paso = [0.5, 1, 2, 5, 10, 20, 50].find((s) => (max - min) / s <= 5) ?? 100;
   const y0 = Math.floor((min - paso * 0.2) / paso) * paso, y1 = Math.ceil((max + paso * 0.2) / paso) * paso;
   const X = (f) => L + difDias(desde, f) / dias * (W - L - R), Y = (v) => T + (y1 - v) / (y1 - y0) * (H - T - B);
-  ultimo = { X, L, R, W, desde, dias, capas: llenas };
+  ultimo = { X, L, R, W, desde, dias, capas: llenas, unidad };
   const rejilla = Array.from({ length: Math.round((y1 - y0) / paso) + 1 }, (_, i) => y0 + i * paso);
   // Etiquetas finales separadas para que no se encimen.
   const fin = llenas.filter((k) => k.fin).map((k) => ({ y: Y(k.pts.at(-1).v), v: k.pts.at(-1).v })).sort((a, b) => a.y - b.y);
@@ -61,19 +61,19 @@ export function grafico({ desde, hasta, capas, ejeX, aria }) {
   return `<svg class="grafico" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}">
     ${rejilla.map((v) => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" class="rejilla"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${fmt(v, paso < 1 ? 1 : 0)}</text>`).join('')}
     ${ejeX.map(([f, t]) => `<text x="${X(f)}" y="${H - 6}" text-anchor="middle">${t}</text>`).join('')}
-    ${llenas.map((k) => `<path d="${k.pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.f).toFixed(1)} ${Y(p.v).toFixed(1)}`).join('')}" stroke="${COLOR[k.tono]}"${k.raya ? ' stroke-dasharray="4 5"' : ''}/>${k.puntos ? k.pts.map((p) => `<circle cx="${X(p.f).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="4.5" fill="${COLOR[k.tono]}" stroke="#fff" stroke-width="2"/>`).join('') : ''}`).join('')}
+    ${llenas.map((k) => `${k.sueltos ? '' : `<path d="${k.pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.f).toFixed(1)} ${Y(p.v).toFixed(1)}`).join('')}" stroke="${COLOR[k.tono]}"${k.raya ? ' stroke-dasharray="4 5"' : ''}/>`}${k.puntos ? k.pts.map((p) => `<circle cx="${X(p.f).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="${k.sueltos ? 3.5 : 4.5}" fill="${COLOR[k.tono]}" stroke="#fff" stroke-width="2"/>`).join('') : ''}`).join('')}
     ${fin.map((e) => `<text class="fin" x="${W - R + 5}" y="${e.y + 4}">${fmt(e.v, 1)}</text>`).join('')}
     <line class="cursor" y1="${T}" y2="${H - B}" visibility="hidden"/></svg>
     <p class="lectura num">Desliza el dedo sobre el gráfico para ver cada día.</p>
-    <div class="leyenda">${llenas.map((k) => `<span><i class="${k.raya ? 'raya' : ''}" style="border-color:${COLOR[k.tono]}"></i>${k.nombre}</span>`).join('')}</div>`;
+    <div class="leyenda">${llenas.map((k) => `<span><i class="${k.raya ? 'raya' : k.sueltos ? 'suelto' : ''}" style="border-color:${COLOR[k.tono]}"></i>${k.nombre}</span>`).join('')}</div>`;
 }
 export function leerGrafico(ev) {
   const svg = ev.target.closest?.('.grafico');
   if (!svg || !ultimo) return;
-  const { X, L, R, W, desde, dias, capas } = ultimo, b = svg.getBoundingClientRect();
+  const { X, L, R, W, desde, dias, capas, unidad } = ultimo, b = svg.getBoundingClientRect();
   const x = (ev.clientX - b.left) / b.width * W, f = sumarDias(desde, Math.round(Math.min(1, Math.max(0, (x - L) / (W - L - R))) * dias));
   const cur = svg.querySelector('.cursor');
   cur.setAttribute('x1', X(f)); cur.setAttribute('x2', X(f)); cur.setAttribute('visibility', 'visible');
-  const v = capas.map((k) => [k.nombre, k.pts.find((p) => p.f === f)]).filter(([, p]) => p).map(([n, p]) => `${n.toLowerCase()} ${fmt(p.v, 1)} kg`);
+  const v = capas.map((k) => [k.nombre, k.pts.find((p) => p.f === f)]).filter(([, p]) => p).map(([n, p]) => `${n.toLowerCase()} ${fmt(p.v, unidad === ' kg' ? 1 : 0)}${unidad}`);
   svg.nextElementSibling.textContent = `${fechaCorta(f)}: ${v.join(' · ') || 'sin registro'}`;
 }

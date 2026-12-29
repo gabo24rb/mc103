@@ -259,6 +259,31 @@ export function pesoPromedio(est, f = hoy()) {
   const v = pesajes(est).filter((x) => x >= desde && x <= f).map((x) => est.logs[x].peso);
   return v.length ? v.reduce((a, b) => a + b, 0) / v.length : pesoActual(est, f);
 }
+/* ── Peso con tendencia ──
+   Recta ponderada de los últimos 28 días (pesa más lo reciente), evaluada en el último pesaje. Suaviza los saltos de agua y sal
+   sin quedarse atrás cuando bajas parejo. Con pocos datos la pendiente se frena (FRENO) y el resultado se acerca al promedio. */
+const FRENO = 20;
+export function tendenciaEn(est, f, ps = pesajes(est)) {
+  const l = ps.filter((x) => x <= f), u = l.at(-1);
+  if (!u) return null;
+  const pts = l.map((x) => [-difDias(x, u), est.logs[x].peso]).filter(([d]) => d > -28).map(([d, v]) => ({ d, v, w: Math.exp(d / 10) }));
+  const W = pts.reduce((s, p) => s + p.w, 0), md = pts.reduce((s, p) => s + p.w * p.d, 0) / W, mv = pts.reduce((s, p) => s + p.w * p.v, 0) / W;
+  const m = pts.reduce((s, p) => s + p.w * (p.d - md) * (p.v - mv), 0) / (pts.reduce((s, p) => s + p.w * (p.d - md) ** 2, 0) + FRENO);
+  return mv - m * md;
+}
+export const serieTendencia = (est) => { const ps = pesajes(est); return ps.map((f) => ({ f, v: tendenciaEn(est, f, ps) })); };
+/* Cambio de la tendencia en los últimos n días; null si aún no hay datos de esa fecha. */
+export function cambioTendencia(est, n, f = hoy()) {
+  const ps = pesajes(est), antes = sumarDias(f, -n);
+  return ps[0] && ps[0] <= antes && ps.some((x) => x > antes && x <= f) ? tendenciaEn(est, f, ps) - tendenciaEn(est, antes, ps) : null;
+}
+/* La meta total en tramos de unos 2,5 kg: [{ v: peso, f: día en que la tendencia llegó, o null }]. */
+export function tramosPeso(est) {
+  const { pesoInicial: ini, metaKg } = est.perfil;
+  if (!(metaKg > 0)) return [];
+  const n = Math.min(10, Math.max(2, Math.round(metaKg / 2.5))), s = serieTendencia(est);
+  return Array.from({ length: n }, (_, i) => { const v = Math.round((ini - metaKg * (i + 1) / n) * 10) / 10; return { v, f: s.find((p) => p.v <= v + 1e-9)?.f ?? null }; });
+}
 export const pesoMeta = (est) => est.perfil.pesoInicial - est.perfil.metaKg;
 export const proteinaMeta = (est) => Math.round(pesoMeta(est) * est.config.protKg);
 /* Antes del inicio oficial se cuenta desde el inicio (99 días); después, desde hoy. */

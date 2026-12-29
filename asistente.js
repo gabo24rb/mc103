@@ -3,7 +3,7 @@
 import { ALIMENTOS } from './data-foods.js';
 import { EJ, SESIONES } from './data-workouts.js';
 import {
-  record, records, serieTxt, DIAS, SECTORES, ajusteSuave, checklist, diaSemana, difDias, ejerciciosDe, opcionesDe, sesionElegida, esc, faseDe, fechaLarga, fmt, hoy, itemsDia, lunesDe, medidasActuales, metasDia, modoDe, movimiento,
+  tendenciaEn, record, records, serieTxt, DIAS, SECTORES, ajusteSuave, checklist, diaSemana, difDias, ejerciciosDe, opcionesDe, sesionElegida, esc, faseDe, fechaLarga, fmt, hoy, itemsDia, lunesDe, medidasActuales, metasDia, modoDe, movimiento,
   pesajes, pesoMeta, pesoPromedio, proteinaMeta, racha, sector, sesionDe, sugerencia, sumarDias, tendencia, totales, volumen
 } from './motor.js';
 
@@ -73,10 +73,10 @@ export function crearAsistente(app) {
     return { t: `<b>${esc(a.nombre)}</b>, ${esc(p.cant)}: ${num(fmt(p.kcal), ' kcal')} y ${num(fmt(p.p, 1), ' g')} de proteína. ${p.kcal <= queda ? `Cabe en tu día: hoy te quedan ${num(fmt(queda), ' kcal')}.` : queda > 0 ? `Hoy te quedan ${num(fmt(queda), ' kcal')}, así que prueba una porción más chica.` : 'Hoy ya llegaste a tu meta. Puedes dejarlo para mañana.'}`, b: [b('Elegir porción', 'porcion', { id: a.id })] };
   }
   function rPeso() {
-    const e = est(), t = tendencia(e), act = pesoPromedio(e, hoy()), falta = act - pesoMeta(e);
-    const base = `Tu peso promedio es ${num(fmt(act, 1), ' kg')}${falta > 0 ? ` y te faltan ${num(fmt(falta, 1), ' kg')}` : ''}. `;
+    const e = est(), t = tendencia(e), act = tendenciaEn(e, hoy()) ?? pesoPromedio(e, hoy()), falta = act - pesoMeta(e);
+    const base = `Tu tendencia de peso es ${num(fmt(act, 1), ' kg')}${falta > 0 ? ` y te faltan ${num(fmt(falta, 1), ' kg')}` : ''}. `;
     const x = !t.lista ? 'Registra más días para proyectar una fecha: necesito 4 pesajes repartidos en 7 días o más.' : t.estado === 'fecha' ? `A este ritmo (${fmt(t.kgSem, 1)} kg por semana) llegas a tu meta el ${num(fechaLarga(t.fecha))}.` : t.estado === 'estable' ? `Tu tendencia está estable. Antes de cambiar algo, revisa en este orden:${lista(['Registrar todo, incluso aceites, salsas y bebidas.', 'Pesar las porciones una semana.', 'Sumar 20 minutos de caminata al día.', 'Dormir 7 horas o más.'])}La creatina o más sal también pueden tapar la baja con agua por unas semanas.` : '¡Ya llegaste a tu meta de peso!';
-    return { t: base + x, b: [b('Ver progreso', 'ir', { tab: 'progreso', sub: 'mensual' })] };
+    return { t: base + x, b: [b('Ver mi peso', 'ir', { tab: 'progreso', sub: 'peso' })] };
   }
   function rResumen() {
     const e = est(), f = hoy(), k = e.config, t = totales(itemsDia(e, f)), c = checklist(e, f), p = pendientes().slice(0, 3);
