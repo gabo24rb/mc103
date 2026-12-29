@@ -6,7 +6,7 @@ HTML, CSS y JavaScript puro: sin frameworks, npm ni compilación.
 ## Publicar
 
 Settings → Pages → *Deploy from a branch* → rama `main`, carpeta `/ (root)`.
-En cada publicación sube el número de `CACHE` en `sw.js` (`mc103-v3` → `mc103-v4`); si no, los teléfonos siguen usando la versión guardada.
+En cada publicación sube el número de `CACHE` en `sw.js` (`mc103-v4` → `mc103-v5`); si no, los teléfonos siguen usando la versión guardada.
 
 ## Probar en local
 
@@ -26,6 +26,7 @@ Los valores iniciales de `app.js` (peso, medidas, fechas) sí son parte del cód
 
 - `motor.js`: fechas, persistencia, cálculos, fases y cumplimiento.
 - `esquemas.js`: esferas, gráfico y piezas visuales.
+- `extras.js`: fotos privadas, plan rápido, ajuste suave, actividad extra, tendencia, medallas y lista de compras.
 - `app.js`: vistas, acciones y buscador.
 - `data-workouts.js` / `data-foods.js`: contenido.
 

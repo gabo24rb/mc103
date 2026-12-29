@@ -3,20 +3,21 @@ import { ALIMENTOS, CATEGORIAS, COMBOS, COMIDAS, EJEMPLOS } from './data-foods.j
 import { CALENTAMIENTO, CARDIO_CASA, EJ, ESTIRAMIENTO, MODOS, REGLAS, SESIONES } from './data-workouts.js';
 import {
   ANIMO, CAMPOS_CONFIG, CAMPOS_CUERPO, CAMPOS_MEDIDAS, DIAS, HABITOS, MESES, META_RACHA, MOMENTOS, PARTES, TODOS, altaProteina, bajaKcal, cargar, checklist, clave, cumplimiento, diaSemana, difDias,
-  ejerciciosDe, esFecha, esc, faseDe, fases, fechaCorta, fmt, fotosDB, grasaNavy, grasas, grupo, guardarEstado, hoy, itemsDia,
+  ejerciciosDe, esFecha, esc, faseDe, fases, fechaCorta, fmt, fotosDB, grasaNavy, grasas, grupo, guardarEstado, hoy, itemsDia, kcalExtra, EXTRAS, extraDia, ajusteSuave, medallas, mejorRacha, proximaFoto, tendencia,
   leerNum, lunesDe, mayor, medidasActuales, metasDia, metasMacros, metasPara, minutosFuerza, modoDe, movimiento, pesajes, pesoActual, pesoIdeal, pesoMeta,
   pesoPromedio, proteinaMeta, proyeccion, racha, ritmo, sanear, semaforo, semanas, sesionDe, sugerencia, sumarDias, tipoDia, tmb, totales, valido, volumen
 } from './motor.js';
 import { aros, barra, cajita, chip, datos, dona, esfera, grafico, leerGrafico, mini, pildoras, punto } from './esquemas.js';
+import { crearExtras } from './extras.js';
 
 /* ───────────── 1. Estado de la app ───────────── */
 let estado = cargar();
 const SUBS = {
   hoy: [['resumen', 'Resumen'], ['checklist', 'Checklist']],
   rutina: [['hoy', 'Hoy'], ['semana', 'Semana'], ['fases', 'Fases'], ['planb', 'Plan B']],
-  comida: [['registro', 'Registro'], ['buscar', 'Buscar'], ['mcd', "McDonald's"], ['guia', 'Guía']],
+  comida: [['registro', 'Registro'], ['buscar', 'Buscar'], ['mcd', "McDonald's"], ['guia', 'Guía'], ['compras', 'Compras']],
   plan: [['mensual', 'Mensual'], ['semanal', 'Semanal'], ['diario', 'Diario']],
-  progreso: [['diario', 'Diario'], ['semanal', 'Semanal'], ['mensual', 'Mensual'], ['medidas', 'Medidas']]
+  progreso: [['diario', 'Diario'], ['semanal', 'Semanal'], ['mensual', 'Mensual'], ['medidas', 'Medidas'], ['fotos', 'Fotos'], ['logros', 'Logros']]
 };
 const TITULOS = { hoy: 'Hoy', rutina: 'Rutina', comida: 'Comida', plan: 'Plan', progreso: 'Progreso' };
 const comidaPorHora = () => { const h = new Date().getHours(); return h >= 5 && h < 11 ? 'desayuno' : h >= 11 && h < 17 ? 'almuerzo' : 'once'; };
@@ -36,6 +37,7 @@ const $ = (s, r = document) => r.querySelector(s);
 function guardar(...partes) {
   const ok = guardarEstado(estado, partes);
   if (!ok) { hoja.close(); toast('No se pudo guardar: revisa el espacio o el modo incógnito.'); }
+  X.vigilar();
   return ok;
 }
 const logDe = (f) => (estado.logs[f] ??= {});
@@ -88,10 +90,10 @@ function filaAlimento(a) {
     <button type="button" class="estrella" data-accion="favorito" data-id="${esc(a.id)}" aria-pressed="${fav}" aria-label="Favorito: ${esc(a.nombre)}">${ESTRELLA}</button></li>`;
 }
 const selectorComida = () => `<div><p class="suave" style="margin-bottom:6px">Sumar a</p>${pildoras(COMIDAS.map((m) => [m.id, m.nombre]), ui.comida, 'sel-comida', 'arena')}</div>`;
-function tonoKcal(t, m) { return t > m * 1.05 ? 'rojo' : t >= m * 0.75 ? 'verde' : 'amarillo'; }
+function tonoKcal(t, m, base = m) { return t > m * 1.05 ? 'rojo' : t >= base * 0.75 ? 'verde' : 'amarillo'; }
 function esferasMacros(tam = 104) {
   const t = totales(itemsDia(estado, fDia())), m = Math.round(metasDia(estado, fDia()).kcal), p = proteinaMeta(estado), rk = m - t.kcal, rp = Math.round(p - t.p);
-  return `<div class="trio">${esfera({ pct: t.kcal / m, valor: fmt(Math.abs(rk)), etiqueta: rk < 0 ? 'kcal de más' : 'kcal quedan', sub: `de ${fmt(m)}`, tono: tonoKcal(t.kcal, m), tam })}
+  return `<div class="trio">${esfera({ pct: t.kcal / m, valor: fmt(Math.abs(rk)), etiqueta: rk < 0 ? 'kcal de más' : 'kcal quedan', sub: `de ${fmt(m)}`, tono: tonoKcal(t.kcal, m, metasDia(estado, fDia()).base), tam })}
     ${esfera({ pct: t.p / p, valor: rp > 0 ? `${fmt(rp)} g` : '✓', etiqueta: rp > 0 ? 'proteína falta' : 'proteína', sub: `de ${fmt(p)} g`, tono: rp > p * 0.1 ? 'amarillo' : 'verde', tam })}</div>`;
 }
 function avisoPiso() {
@@ -99,7 +101,7 @@ function avisoPiso() {
   if (f >= k.meta) return '<p class="nota amarillo"><b>Llegaste a la fecha meta.</b> Las calorías pasan a mantención. Define una nueva fecha en Ajustes si quieres seguir.</p>';
   if (!m.enPiso) return '';
   const r = ritmo(estado, f), fin = proyeccion(estado, f).at(-1).peso;
-  return `<p class="nota amarillo"><b>Piso de seguridad: ${fmt(m.kcal)} kcal.</b> La meta pediría ${fmt(m.teorico)} (${gsem(r.requerido)}). Con el piso ${r.estimado > 0 ? 'bajarías' : 'subirías'} unos <b>${gsem(r.estimado)}</b> y llegarías con cerca de <b>${fmt(fin, 1)} kg</b>.</p>`;
+  return `<p class="nota amarillo"><b>Piso de seguridad: ${fmt(m.base)} kcal.</b> La meta pediría ${fmt(m.teorico)} (${gsem(r.requerido)}). Con el piso ${r.estimado > 0 ? 'bajarías' : 'subirías'} unos <b>${gsem(r.estimado)}</b> y llegarías con cerca de <b>${fmt(fin, 1)} kg</b>.</p>`;
 }
 const leyendaTonos = (l) => `<p class="leyenda-tonos">${l.map(([t, n]) => `<span class="${t}"><i></i>${n}</span>`).join('')}</p>`;
 const selectorDia = () => `<div>${pildoras([['hoy', 'Hoy'], ['ayer', `Ayer, ${fechaCorta(ayer())}`]], ui.ayer ? 'ayer' : 'hoy', 'dia-edit', 'arena')}${ui.ayer ? '<p class="nota amarillo mt"><b>Estás editando ayer.</b> Lo que anotes aquí queda en ese día.</p>' : ''}</div>`;
@@ -206,7 +208,7 @@ function caraAnimo(id, v) {
 const formLinea = (nombre, id, ph, valor, reg) => `<form data-form="${nombre}" class="en-linea" novalidate><div class="linea"><input id="${id}" name="${nombre}" inputmode="decimal" autocomplete="off" aria-label="${ph}" placeholder="${ph}" value="${valor}"><button class="btn pri">${reg ? 'Cambiar' : 'Guardar'}</button></div><p class="error" role="alert"></p></form>`;
 function filaHabito(h, l) {
   const b = (accion, txt, d = {}) => `<button type="button" class="btn chico" data-accion="${accion}"${datos(d)}>${txt}</button>`;
-  const lado = { agua1: h.ok ? '' : b('mas-agua', `+${estado.config.vasoMl} ml`), agua2: h.ok ? '' : b('mas-agua', `+${estado.config.vasoMl} ml`), mcd: b('ir', `${mcdSemana()}/${estado.config.mcdMax}`, { tab: 'comida', sub: 'mcd' }), rutina: b('ver-rutina', 'Ver'),
+  const lado = { agua1: h.ok ? '' : b('mas-agua', `+${estado.config.vasoMl} ml`), agua2: h.ok ? '' : b('mas-agua', `+${estado.config.vasoMl} ml`), padel: b('extra', '+ kcal', { id: 'padel' }), mcd: b('ir', `${mcdSemana()}/${estado.config.mcdMax}`, { tab: 'comida', sub: 'mcd' }), rutina: b('ver-rutina', 'Ver'),
     almuerzo: b('agregar-a', '+ Agregar', { id: 'almuerzo' }), once: b('agregar-a', '+ Agregar', { id: 'once' }), prot: b('ir', 'Ideas', { tab: 'comida', sub: 'guia' }), kcal: b('ir', 'Ver', { tab: 'comida', sub: 'registro' }) }[h.id] ?? '';
   return `<li class="${h.ok ? 'verde' : h.curso ? 'amarillo' : 'beige'}"><button type="button" class="tilde" data-accion="habito" data-id="${esc(h.id)}" aria-pressed="${h.ok}" aria-label="${esc(h.nombre)}"><i>${h.ok ? '✓' : h.curso ? '…' : ''}</i></button><span>${esc(h.nombre)}${h.sub ? `<small class="num">${esc(h.sub)}</small>` : ''}</span>${lado}
     ${h.id === 'peso' ? formLinea('peso', 'peso-hoy', `Peso en kg, ej. ${fmt(pesoActual(estado), 1)}`, '', !!l.peso) : h.id === 'sueno' ? formLinea('sueno', 'sueno', 'Horas dormidas, ej. 7,5', l.sueno ? String(l.sueno).replace('.', ',') : '', !!l.sueno) : ''}</li>`;
@@ -228,7 +230,7 @@ function tarjetaMinis(f) {
 }
 function tarjetaAros(f) {
   const t = totales(itemsDia(estado, f)), m = Math.round(metasDia(estado, f).kcal), p = proteinaMeta(estado), mov = movimiento(estado, f);
-  const x = [{ n: 'Calorías', tono: 'rojo', pct: t.kcal / m, v: `${fmt(t.kcal)} de ${fmt(m)}` }, { n: 'Proteína', tono: 'verde', pct: t.p / p, v: `${fmt(t.p)} de ${fmt(p)} g` }, { n: 'Movimiento', tono: 'amarillo', pct: mov.pct, v: mov.txt }];
+  const x = [{ n: 'Calorías', tono: 'rojo', pct: t.kcal / m, v: `${fmt(t.kcal)} de ${fmt(m)}` }, { n: 'Proteína', tono: 'verde', pct: t.p / p, v: `${fmt(t.p)} de ${fmt(p)} g` }, { n: 'Movimiento', tono: 'amarillo', pct: mov.pct, v: `${mov.txt}${extraDia(estado, f) ? ` · +${fmt(extraDia(estado, f))} kcal` : ''}` }];
   return `<section class="tarjeta"><h2>Anillos de hoy</h2><div class="lado mt">${aros(x)}<ul class="datos">${x.map((i) => `<li class="${i.tono}"><i></i><span>${i.n}<small class="num">${i.v}</small></span><b class="num">${Math.round(i.pct * 100)}%</b></li>`).join('')}</ul></div></section>`;
 }
 function tarjetaMacros(f) {
@@ -266,11 +268,13 @@ const VISTAS = {
     const t = totales(itemsDia(estado, f)), m = Math.round(metasDia(estado).kcal), p = proteinaMeta(estado), n = mcdSemana(), agua = (estado.logs[f]?.agua ?? 0) * k.vasoMl, s = nombreSesion(f), hecho = !!estado.logs[f]?.mision?.hecho, g = grasas(estado);
     return `<section class="orbita" aria-label="Resumen del día"><svg viewBox="0 0 362 372" preserveAspectRatio="none" aria-hidden="true"><path d="M54 54L308 318M308 54L54 318"/></svg>
       ${esfera({ pct: meta ? bajado / meta : 0, valor: dias > 0 ? dias : dias ? '✓' : '¡Hoy!', etiqueta: dias > 0 ? `${dias === 1 ? 'día' : 'días'} para la boda` : dias ? 'La boda ya pasó' : 'Es la boda', sub: `${fmt(act, 1)} → ${fmt(pesoMeta(estado), 1)} kg<br>${meta ? `${fmt(Math.max(0, bajado / meta * 100))}% de avance` : 'mantención'}`, tono: f < k.inicio ? 'amarillo' : 'verde', tam: 186, d: { accion: 'ir', tab: 'plan', sub: 'mensual' }, aria: `${dias} días para la boda. Peso ${fmt(act, 1)} kg, meta ${fmt(pesoMeta(estado), 1)} kg` }).replace('class="esfera', 'class="grande esfera')}
-      ${[['o1', { pct: t.kcal / m, valor: fmt(t.kcal), etiqueta: 'Calorías', sub: `de ${fmt(m)}`, tono: tonoKcal(t.kcal, m), d: { accion: 'ir', tab: 'comida', sub: 'registro' } }],
+      ${[['o1', { pct: t.kcal / m, valor: fmt(t.kcal), etiqueta: 'Calorías', sub: `de ${fmt(m)}`, tono: tonoKcal(t.kcal, m, metasDia(estado).base), d: { accion: 'ir', tab: 'comida', sub: 'registro' } }],
         ['o2', { pct: t.p / p, valor: `${fmt(t.p)} g`, etiqueta: 'Proteína', sub: `de ${fmt(p)} g`, tono: t.p >= p * 0.9 ? 'verde' : 'amarillo', d: { accion: 'ir', tab: 'comida', sub: 'guia' } }],
         ['o3', { pct: agua / k.aguaMl, valor: `${fmt(agua / 1000, 1)} L`, etiqueta: 'Agua', sub: `de ${fmt(k.aguaMl / 1000, 1)} L`, tono: 'verde', d: { accion: 'ir', tab: 'hoy', sub: 'checklist' } }],
         ['o4', { pct: k.mcdMax ? n / k.mcdMax : 0, valor: `${n}/${k.mcdMax}`, etiqueta: "McDonald's", sub: 'esta semana', tono: 'rojo', d: { accion: 'ir', tab: 'comida', sub: 'mcd' } }]]
         .map(([c, o]) => esfera({ ...o, tam: 108 }).replace('class="esfera', `class="${c} esfera`)).join('')}</section>
+    ${X.avisoFoto()}
+    ${X.accesos()}
     ${tarjetaMinis(f)}
     ${tarjetaAros(f)}
     ${tarjetaMacros(f)}
@@ -297,8 +301,8 @@ const VISTAS = {
   /* ── Rutina ── */
   'rutina/hoy'() {
     const f = hoy(), sid = sesionDe(estado, f), fase = faseDe(estado, f), modo = modoDe(estado, f);
-    if (!sid) return `${tarjetaVolumen()}${selectorModo()}<section class="tarjeta c"><h2>Descanso total</h2><p class="suave mt">Camina un poco, duerme bien y cumple tu proteína. Elige arriba si quieres entrenar.</p></section>`;
-    return `${tarjetaVolumen()}${selectorModo()}<div><h1 style="font-size:22px">${SESIONES[sid].nombre}</h1><p class="suave">${SESIONES[sid].foco}</p><p style="margin-top:6px">${chip(`Fase ${fase.n}: ${fase.nombre}`, 'amarillo')}</p></div>
+    if (!sid) return `${tarjetaVolumen()}${X.accesos()}${selectorModo()}<section class="tarjeta c"><h2>Descanso total</h2><p class="suave mt">Camina un poco, duerme bien y cumple tu proteína. Elige arriba si quieres entrenar.</p></section>`;
+    return `${tarjetaVolumen()}${X.accesos()}${selectorModo()}<div><h1 style="font-size:22px">${SESIONES[sid].nombre}</h1><p class="suave">${SESIONES[sid].foco}</p><p style="margin-top:6px">${chip(`Fase ${fase.n}: ${fase.nombre}`, 'amarillo')}</p></div>
     ${sesionInteractiva(sid, modo === 'casa')}${botonHecho()}<button type="button" class="btn txt ancho chico" data-accion="modo" data-id="descanso">Hoy descanso total</button>`;
   },
   'rutina/semana'() {
@@ -413,8 +417,9 @@ const VISTAS = {
     const tono = (i) => (i.ok ? 'verde' : i.exceso ? 'rojo' : i.hay || f === hoy() ? 'amarillo' : 'beige');
     const linea = [{ n: 'Sueño', h: '', d: l.sueno ? `${kg(l.sueno)} horas` : 'Sin registro', t: tono(c.x[4]) },
       ...[...COMIDAS].sort((a, b) => ['desayuno', 'almuerzo', 'once'].indexOf(a.id) - ['desayuno', 'almuerzo', 'once'].indexOf(b.id)).map((m) => { const it = itemsDe(f, m.id), t = totales(it); return { n: m.nombre, h: it.find((i) => i.hora)?.hora ?? '', d: it.length ? `${fmt(t.kcal)} kcal · ${fmt(t.p)}g proteína` : m.opcional ? 'Opcional' : 'Sin registro', t: it.length ? 'verde' : 'beige' }; }),
-      { n: s.nombre, h: l.mision?.hora ?? '', d: l.mision?.hecho ? 'Completado' : 'Pendiente', t: tono(c.x[3]) }, { n: 'Agua', h: '', d: `${c.x[2].v} de ${fmt(k.aguaMl / 1000, 1)} L`, t: tono(c.x[2]) }];
-    return `${navega('nav-dia', f === hoy() ? 'Hoy' : `${DIAS[diaSemana(f)]} ${fechaCorta(f)}`, f > inicioVista(), f < hoy())}
+      { n: s.nombre, h: l.mision?.hora ?? '', d: l.mision?.hecho ? 'Completado' : 'Pendiente', t: tono(c.x[3]) }, { n: 'Agua', h: '', d: `${c.x[2].v} de ${fmt(k.aguaMl / 1000, 1)} L`, t: tono(c.x[2]) },
+      ...(l.extra ?? []).map((x) => ({ n: EXTRAS[x.tipo].n, h: '', d: `${fmt(x.min)} min · +${fmt(x.kcal)} kcal`, t: 'verde' }))];
+    return `${f === hoy() ? X.tarjetaRitmo() : ''}${navega('nav-dia', f === hoy() ? 'Hoy' : `${DIAS[diaSemana(f)]} ${fechaCorta(f)}`, f > inicioVista(), f < hoy())}
     <section class="tarjeta"><h2 class="c num" style="margin-bottom:12px">${c.n} de 5 cumplidos</h2><div class="trio">${c.x.map((i) => esfera({ pct: i.pct, valor: i.v, etiqueta: i.n, tono: tono(i), tam: 92 })).join('')}</div></section>
     ${(() => { const q = checklist(estado, f), an = ANIMO.filter(([id]) => l.animo?.[id]); return `<section class="tarjeta"><div class="fila"><h2>Checklist</h2>${chip(`${q.n}/${q.total}, ${Math.round(q.pct * 100)}%`, q.pct >= META_RACHA ? 'verde' : q.n ? 'amarillo' : 'beige')}</div><div class="mt">${barra(q.n, q.total, q.pct >= META_RACHA ? 'verde' : 'amarillo', 'Checklist')}</div><p class="mt">${an.length ? an.map(([id, n, ops]) => chip(`${n}: ${ops[l.animo[id] - 1].toLowerCase()}`, TONO_ANIMO[id === 'hambre' ? 3 - l.animo[id] : l.animo[id] - 1])).join(' ') : '<span class="suave">Sin estado del día anotado.</span>'}</p></section>`; })()}
     <section class="tarjeta"><h2>Línea del día</h2><ol class="tiempo mt">${linea.map((x) => `<li class="${x.t}"><span>${x.n}<small class="num">${x.d}</small></span><span class="suave num">${esc(x.h)}</span></li>`).join('')}</ol></section>
@@ -436,6 +441,7 @@ const VISTAS = {
     return `${navega('nav-mes', `${MESES[m - 1]} ${a}`, mes > inicioVista().slice(0, 7), mes < hoy().slice(0, 7))}
     <section class="tarjeta"><div class="siete">${L7.map((d) => `<span class="cab">${d}</span>`).join('')}${'<span></span>'.repeat(hueco)}${l.map((d) => { const c = cumplimiento(estado, d); return punto({ txt: Number(d.slice(8)), tono: c.tono, hoy: d === hoy(), d: { accion: d <= hoy() ? 'detalle-dia' : 'nada', f: d }, aria: `${fechaCorta(d)}: ${d <= hoy() ? `${c.n} de 5` : 'por venir'}` }); }).join('')}</div>
       <div class="mt">${leyendaTonos([['verde', 'Cumplido'], ['amarillo', 'A medias'], ['rojo', 'Bajo'], ['beige', 'Sin registro']])}</div></section>
+    ${X.tarjetaRitmo()}
     <section class="tarjeta"><h2>Peso real y objetivo</h2>${grafico({ desde, hasta: k.meta, ejeX, aria: `Peso real y objetivo hasta el ${fechaCorta(k.meta)}. Meta ${fmt(pesoMeta(estado), 1)} kg`, capas: [
         { nombre: 'Objetivo', tono: 'beige', raya: true, fin: true, pts: dias.map((f) => ({ f, v: pesoIdeal(estado, f) })) }, { nombre: 'Proyección con tu meta diaria', tono: 'amarillo', fin: true, pts: pr.map((p) => ({ f: p.f, v: p.peso })) }, { nombre: 'Real', tono: 'verde', puntos: true, pts: ps.map((f) => ({ f, v: estado.logs[f].peso })) }] })}</section>
     ${ps.length ? `<details class="tarjeta acordeon" data-k="pesos"${abierto('pesos')}><summary>Historial de pesajes (${ps.length})</summary><ul class="lista num">${[...ps].reverse().map((f) => `<li><span>${fechaCorta(f)} ${f.slice(0, 4)}</span><span><b>${fmt(estado.logs[f].peso, 1)} kg</b> <button type="button" class="btn txt" data-accion="borrar-log" data-f="${f}" data-k="peso" aria-label="Borrar peso del ${fechaCorta(f)}">✕</button></span></li>`).join('')}</ul></details>` : ''}`;
@@ -577,12 +583,14 @@ function render(arriba = false) {
   // Conserva foco y texto a medio escribir al redibujar.
   const act = document.activeElement, vista = $('#vista'), cont = vista.contains(act) ? vista : $('#sub').contains(act) ? $('#sub') : null;
   const attrs = cont && LLAVES.filter((k) => act.dataset[k] !== undefined).map((k) => `[data-${k}="${CSS.escape(act.dataset[k])}"]`).join('');
-  const sel = cont && (act.id ? `#${act.id}` : attrs), borrador = Object.fromEntries(['peso-hoy', 'sueno', 'codigo'].map((id) => [id, $(`#${id}`)?.value]));
+  const sel = cont && (act.id ? `#${act.id}` : attrs), borrador = Object.fromEntries(['peso-hoy', 'sueno', 'codigo', 'compra-nueva'].map((id) => [id, $(`#${id}`)?.value]));
   const antes = arriba ? [] : anillos().map((a) => a.getAttribute('stroke-dasharray'));
   fechaVista = hoy();
   pintarBadge();
   const sub = ui.sub[ui.tab];
-  $('#sub').innerHTML = `<h1 class="oculto">${TITULOS[ui.tab]}</h1>${pildoras(SUBS[ui.tab], sub, 'sub')}`;
+  $('#sub').innerHTML = `<h1 class="oculto">${TITULOS[ui.tab]}</h1>${pildoras(SUBS[ui.tab], sub, 'sub', SUBS[ui.tab].length > 4 ? 'apretada' : '')}`;
+  const tira = $('#sub .pildoras'), activa = $('[aria-pressed=true]', tira);
+  tira.scrollLeft = activa.offsetLeft - (tira.clientWidth - activa.offsetWidth) / 2;
   vista.innerHTML = VISTAS[`${ui.tab}/${sub}`]();
   animarAnillos(antes);
   for (const [id, v] of Object.entries(borrador)) if (v && $(`#${id}`)) $(`#${id}`).value = v;
@@ -624,7 +632,7 @@ const camposHTML = (l) => `<div class="campos">${l.map((f) => campoHTML(f, grupo
 const opcion = (v, t, act) => `<option value="${v}"${v === act ? ' selected' : ''}>${t}</option>`;
 const sexoHTML = () => `<label class="campo todo">Sexo (define las fórmulas)<select name="sexo">${opcion('m', 'Masculino', estado.perfil.sexo)}${opcion('f', 'Femenino', estado.perfil.sexo)}</select></label>`;
 const AVISO_LOCAL = '<p class="nota verde" style="margin-bottom:16px"><b>Tus datos quedan solo en este teléfono.</b> Nada se sube a internet. Si buscas en Open Food Facts, solo se envía el texto o código que buscas.</p>';
-const previaHTML = (est) => { const m = metasDia(est); return `<span><b class="num">${fmt(m.kcal)}</b>kcal hoy${m.enPiso ? ' (piso)' : ''}</span><span><b class="num">${fmt(proteinaMeta(est))} g</b>proteína</span><span><b class="num">${fmt(proyeccion(est).at(-1).peso, 1)} kg</b>estimado ${fechaCorta(est.config.meta)}</span>`; };
+const previaHTML = (est) => { const m = metasDia(est); return `<span><b class="num">${fmt(m.base)}</b>kcal hoy${m.enPiso ? ' (piso)' : ''}</span><span><b class="num">${fmt(proteinaMeta(est))} g</b>proteína</span><span><b class="num">${fmt(proyeccion(est).at(-1).peso, 1)} kg</b>estimado ${fechaCorta(est.config.meta)}</span>`; };
 
 function abrirOnboarding() {
   abrirHoja('Bienvenido a MC103', `${AVISO_LOCAL}<form data-form="datos" data-onboarding="1" novalidate>${camposHTML(CAMPOS_CUERPO)}<div class="campos">${sexoHTML()}</div><fieldset><legend>Medidas iniciales</legend>${camposHTML(CAMPOS_MEDIDAS)}</fieldset><p class="error" role="alert"></p><button class="btn pri ancho">Comenzar</button></form>`, `<div class="previa tres" id="previa">${previaHTML(estado)}</div>`);
@@ -632,7 +640,7 @@ function abrirOnboarding() {
 function abrirAjustes() {
   const k = estado.config, sem = estado.rutinas.semana;
   abrirHoja('Ajustes', `${AVISO_LOCAL}
-    <section style="margin-bottom:20px"><h3>Respaldo</h3><p class="suave">Si borras los datos de Chrome se pierde todo. Exporta un archivo de vez en cuando.</p><div class="botones mt"><button type="button" class="btn pri" data-accion="exportar">Exportar</button><button type="button" class="btn" data-accion="importar">Importar</button></div><input type="file" id="archivo" accept="application/json,.json" hidden></section>
+    <section style="margin-bottom:20px"><h3>Respaldo</h3><p class="suave">Si borras los datos de Chrome se pierde todo. Exporta un archivo de vez en cuando. Tus fotos de avance no van en ese archivo.</p><div class="botones mt"><button type="button" class="btn pri" data-accion="exportar">Exportar</button><button type="button" class="btn" data-accion="importar">Importar</button></div><input type="file" id="archivo" accept="application/json,.json" hidden></section>
     <form data-form="datos" novalidate><fieldset><legend>Tus datos</legend>${camposHTML(CAMPOS_CUERPO)}<div class="campos mt">${sexoHTML()}<label class="campo todo">Experiencia<input name="experiencia" maxlength="120" value="${esc(estado.perfil.experiencia)}"></label></div>${pesajes(estado).length ? '<p class="suave mt">Ya tienes pesajes: las calorías usan su promedio. El peso inicial define tu peso meta.</p>' : ''}</fieldset>
     <fieldset><legend>Fechas</legend><div class="campos"><label class="campo">Inicio oficial<input type="date" name="inicio" value="${k.inicio}"></label><label class="campo">Fecha meta (boda)<input type="date" name="meta" value="${k.meta}"></label></div></fieldset>
     <fieldset><legend>Medidas iniciales</legend>${camposHTML(CAMPOS_MEDIDAS)}</fieldset><fieldset><legend>Motor y límites</legend>${camposHTML(CAMPOS_CONFIG)}</fieldset>
@@ -873,7 +881,7 @@ const ACCIONES = {
   },
   importar: () => $('#archivo').click(),
   async 'borrar-todo'() {
-    if (!confirm('¿Borrar todos los datos de MC103 en este teléfono? No se puede deshacer.')) return;
+    if (!confirm('¿Borrar todos los datos y fotos de MC103 en este teléfono? No se puede deshacer.')) return;
     PARTES.forEach((p) => { localStorage.removeItem(clave(p)); localStorage.removeItem(`${clave(p)}.dañado`); });
     try { await fotosDB.vaciar(); } catch { /* sin fotos guardadas */ }
     location.reload();
@@ -1031,7 +1039,14 @@ document.addEventListener('visibilitychange', () => { revisarDia(); if (!documen
 setInterval(revisarDia, 30000);
 addEventListener('storage', (ev) => { if (!ev.key || PARTES.some((p) => ev.key === clave(p))) { estado = cargar(); render(); } });
 
+/* Módulos extra: comparten el estado y las herramientas de esta interfaz. */
+const X = crearExtras({
+  get estado() { return estado; }, $, ui, hoja, abrirHoja, buscarId, catalogo, fDia, guardar, horaAhora, ir, itemEjemplo, itemsDe, kcalExtra, kg, logDe, mostrarError, normal, opcion, porcionBase, registrar, render, selectorComida, sinTilde, toast
+});
+Object.assign(VISTAS, X.VISTAS); Object.assign(ACCIONES, X.ACCIONES); Object.assign(FORMS, X.FORMS);
+
 render();
+X.vigilar(2500);
 if (!estado.perfil.onboarding) abrirOnboarding();
 navigator.storage?.persist?.().catch(() => {});
 
@@ -1046,4 +1061,4 @@ if ('serviceWorker' in navigator) {
 }
 
 /* API de consola para revisar cálculos. */
-window.MC103 = { get estado() { return estado; }, tmb, grasaNavy, metasPara, metasDia, ritmo, proyeccion, pesoPromedio, proteinaMeta, cumplimiento, checklist, racha, volumen, movimiento, metasMacros, fases, semanas, fotosDB, MODOS };
+window.MC103 = { get estado() { return estado; }, tmb, grasaNavy, metasPara, metasDia, ritmo, proyeccion, pesoPromedio, proteinaMeta, cumplimiento, checklist, racha, volumen, movimiento, metasMacros, fases, semanas, tendencia, ajusteSuave, proximaFoto, medallas, mejorRacha, fotosDB, MODOS };

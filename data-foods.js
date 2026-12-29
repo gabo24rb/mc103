@@ -161,6 +161,47 @@ export const ALIMENTOS = [
   f('snacks', 'manjar', 'Manjar', [315, 6.5, 55, 7.5, 130], [['cda', 20]])
 ];
 
+/* Comidas salvadoras: listas en 10 minutos o menos. min = minutos de preparación. */
+export const RAPIDAS = [
+  { id: 'r-wrap', min: 8, nombre: 'Wraps de pollo', items: [['tortilla-trigo', 90], ['pollo-cocido', 150], ['lechuga', 40], ['tomate', 65], ['mayo-light', 14]] },
+  { id: 'r-pollo-arroz', min: 10, nombre: 'Pollo ya cocido con arroz y tomate', items: [['pollo-cocido', 200], ['arroz', 180], ['tomate', 130]] },
+  { id: 'r-jurel', min: 6, nombre: 'Jurel con arroz y ensalada chilena', items: [['jurel', 140], ['arroz', 150], ['ensalada-chilena', 150]] },
+  { id: 'r-omelette', min: 8, nombre: 'Omelette de pavo con tostadas', items: [['huevo', 150], ['jamon-pavo', 60], ['molde-integral', 60], ['aceite', 4.5]] },
+  { id: 'r-atun-pan', min: 5, nombre: 'Atún, ensalada chilena y media marraqueta', items: [['atun', 142], ['ensalada-chilena', 200], ['marraqueta', 50]] },
+  { id: 'r-batido', min: 3, nombre: 'Batido de whey, plátano y leche proteica', items: [['leche-protein', 300], ['whey', 30], ['platano', 118]] },
+  { id: 'r-pavo', min: 4, nombre: 'Tostadas con pavo, quesillo y tomate', items: [['molde-integral', 60], ['jamon-pavo', 80], ['quesillo', 30], ['tomate', 65]] },
+  { id: 'r-yogur', min: 2, nombre: 'Yogur proteico con whey y frutillas', items: [['yogur-protein', 155], ['whey', 30], ['frutillas', 100]] },
+  { id: 'r-atun', min: 4, nombre: 'Ensalada de atún', items: [['atun', 142], ['lechuga', 80], ['tomate', 130]] },
+  { id: 'r-claras', min: 6, nombre: 'Claras revueltas con pavo y tomate', items: [['claras', 200], ['jamon-pavo', 40], ['tomate', 65]] },
+  { id: 'r-cottage', min: 2, nombre: 'Queso cottage con frutillas', items: [['cottage', 150], ['frutillas', 100]] }
+];
+
+/* Lista de compras: secciones del supermercado y qué se compra para cada alimento del catálogo. */
+export const SECCIONES = [
+  ['carnes', 'Carnes y pescados', '🍗'], ['huevos', 'Huevos y lácteos', '🥚'], ['verduras', 'Frutas y verduras', '🥦'], ['panes', 'Panadería', '🍞'],
+  ['abarrotes', 'Abarrotes y conservas', '🍚'], ['bebidas', 'Bebidas', '🥤'], ['otros', 'Otros', '🛒']
+];
+export const SECCION_DE = { carnes: 'carnes', pescados: 'carnes', almidon: 'abarrotes', panes: 'panes', verduras: 'verduras', lacteos: 'huevos', salsas: 'abarrotes', bebidas: 'bebidas', snacks: 'abarrotes' };
+/* producto: [nombre, sección]; en COMPRA, alimento → productos. Lo que no aparece usa su propio nombre y categoría. */
+export const PRODUCTOS = {
+  pollo: ['Pechuga de pollo', 'carnes'], trutro: ['Trutro de pollo', 'carnes'], molida: ['Carne molida magra', 'carnes'], posta: ['Posta o lomo magro', 'carnes'], filete: ['Filete de vacuno', 'carnes'], cerdo: ['Lomo de cerdo', 'carnes'], pavo: ['Pechuga de pavo', 'carnes'],
+  vienesa: ['Vienesas', 'carnes'], reineta: ['Reineta', 'carnes'], merluza: ['Merluza', 'carnes'], salmon: ['Salmón', 'carnes'], huevo: ['Huevos', 'huevos'], atun: ['Atún al agua', 'abarrotes'], jurel: ['Jurel en conserva', 'abarrotes'],
+  arroz: ['Arroz', 'abarrotes'], fideos: ['Fideos', 'abarrotes'], papa: ['Papas', 'verduras'], camote: ['Camote', 'verduras'], choclo: ['Choclo', 'verduras'], avena: ['Avena', 'abarrotes'], lentejas: ['Lentejas', 'abarrotes'], porotos: ['Porotos', 'abarrotes'], harina: ['Harina', 'abarrotes'], pasta: ['Láminas de lasaña', 'abarrotes'],
+  lechuga: ['Lechuga', 'verduras'], tomate: ['Tomates', 'verduras'], cebolla: ['Cebolla', 'verduras'], zapallo: ['Zapallo', 'verduras'], zanahoria: ['Zanahorias', 'verduras'], brocoli: ['Brócoli', 'verduras'], palta: ['Paltas', 'verduras'], platano: ['Plátanos', 'verduras'], cilantro: ['Cilantro', 'verduras'],
+  panpapa: ['Pan de papa', 'panes'], pancompleto: ['Pan de completo', 'panes'], yogur: ['Yogur proteico', 'huevos'], cheddar: ['Queso cheddar', 'huevos'], gauda: ['Queso gauda', 'huevos'], jamon: ['Jamón de pavo', 'huevos'], mayo: ['Mayonesa light', 'abarrotes'], salsa: ['Salsa de tomate', 'abarrotes'], zero: ['Bebidas zero', 'bebidas']
+};
+export const COMPRA = {
+  'pollo-crudo': ['pollo'], 'pollo-cocido': ['pollo'], 'trutro-crudo': ['trutro'], 'trutro-cocido': ['trutro'], 'molida-cruda': ['molida'], 'molida-cocida': ['molida'], 'lomo-crudo': ['posta'], 'posta-cruda': ['posta'], 'posta-cocida': ['posta'], 'filete-cocido': ['filete'],
+  'cerdo-crudo': ['cerdo'], 'cerdo-cocido': ['cerdo'], 'pavo-cocido': ['pavo'], 'jamon-pavo': ['jamon'], vienesa: ['vienesa'], huevo: ['huevo'], 'huevo-duro': ['huevo'], 'huevo-frito': ['huevo'], claras: ['huevo'], atun: ['atun'], jurel: ['jurel'], reineta: ['reineta'], merluza: ['merluza'], salmon: ['salmon'],
+  arroz: ['arroz'], 'arroz-crudo': ['arroz'], fideos: ['fideos'], 'fideos-crudos': ['fideos'], papa: ['papa'], pure: ['papa'], 'papas-fritas': ['papa'], camote: ['camote'], choclo: ['choclo'], lentejas: ['lentejas'], 'avena-seca': ['avena'], 'avena-cocida': ['avena'], 'pan-papa': ['panpapa'],
+  tomate: ['tomate'], lechuga: ['lechuga'], zanahoria: ['zanahoria'], platano: ['platano'], brocoli: ['brocoli'], 'ensalada-chilena': ['tomate', 'cebolla'], palta: ['palta'], pebre: ['tomate', 'cebolla', 'cilantro'], 'salsa-tomate': ['salsa'], 'mayo-light': ['mayo'], 'yogur-protein': ['yogur'], cheddar: ['cheddar'], gauda: ['gauda'],
+  agua: [], 'coca-sin': ['zero'], 'fanta-sin': ['zero'], 'sprite-sin': ['zero'], 'pepsi-sin': ['zero'],
+  'pollo-arroz-ensalada': ['pollo', 'arroz', 'tomate', 'cebolla'], 'porotos-riendas': ['porotos', 'fideos', 'zapallo', 'cebolla'], 'lentejas-caseras': ['lentejas', 'zanahoria', 'cebolla'], 'pasta-pollo': ['pollo', 'mayo'], 'panqueque-avena': ['avena', 'huevo'],
+  'hamburguesa-casera': ['panpapa', 'molida', 'tomate', 'lechuga'], 'completo-italiano': ['pancompleto', 'vienesa', 'tomate', 'palta', 'mayo'], 'papas-mayo': ['papa', 'mayo'], lasana: ['pasta', 'molida', 'salsa', 'gauda'], 'sopa-pollo': ['pollo', 'fideos', 'zanahoria'],
+  'cazuela-pollo': ['trutro', 'papa', 'zapallo', 'choclo', 'arroz'], 'cazuela-vacuno': ['posta', 'papa', 'zapallo', 'choclo', 'arroz'], 'pastel-choclo': ['choclo', 'molida', 'pollo', 'huevo', 'cebolla'], charquican: ['posta', 'papa', 'zapallo', 'cebolla']
+};
+export const BASICOS = [['pollo', '1,5 a 2 kg'], ['huevo', '1 bandeja'], ['atun', '4 latas'], ['arroz', '1 kg'], ['lechuga', '2 unidades'], ['tomate', '1 kg'], ['brocoli', '2 unidades'], ['palta', '3 o 4'], ['yogur', '7 potes'], ['zero', '1 pack']];
+
 export const COMIDAS = [
   { id: 'almuerzo', nombre: 'Almuerzo', opcional: false },
   { id: 'once', nombre: 'Once', opcional: false },
