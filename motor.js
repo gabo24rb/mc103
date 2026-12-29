@@ -612,6 +612,40 @@ export function movimiento(est, f) {
 export const SECTORES = [['Pierna', /cuádriceps|glúteo|femoral|gemelo|aductor/i], ['Espalda', /dorsal|espalda|trapecio/i], ['Pecho', /pecho/i], ['Hombros', /hombro/i], ['Brazos', /bíceps|tríceps/i], ['Core', /core|oblicuo/i]];
 export const sector = (id) => SECTORES.find(([, re]) => re.test(EJ[id].m))[0];
 /* Series registradas y planificadas por sector en la semana que parte en `lunes`. */
+/* ── Resumen semanal ──
+   Los promedios usan días ya terminados y con dato; hoy todavía está en curso. Entrenos, series, McDonald's y récords sí incluyen hoy.
+   En comida no cuentan los días con muy poco anotado, igual que en el gasto real. */
+export function resumenSemana(est, lunes, h = hoy()) {
+  const k = est.config, l = Array.from({ length: 7 }, (_, i) => sumarDias(lunes, i)).filter((f) => f <= h), cerrados = l.filter((f) => f < h);
+  const prom = (v) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
+  const con = cerrados.filter((f) => itemsDia(est, f).length), dias = con.map((f) => ({ f, ...totales(itemsDia(est, f)) })).filter((d) => d.kcal >= k.piso * 0.6);
+  const entreno = (f) => modoDe(est, f) !== 'descanso' && (!!est.logs[f]?.mision?.hecho || Object.values(est.rutinas.registros[f] ?? {}).some((r) => r.s.some((s) => s.ok)));
+  const ps = pesajes(est), pesos = l.filter((f) => est.logs[f]?.peso), fin = pesos.at(-1), antes = sumarDias(lunes, -1);
+  const agua = cerrados.map((f) => est.logs[f]?.agua ?? 0).filter(Boolean), sueno = l.map((f) => est.logs[f]?.sueno ?? 0).filter(Boolean), v = volumen(est, lunes);
+  return {
+    lunes, cerrados: cerrados.length, comida: dias.length, cortos: con.length - dias.length,
+    kcal: prom(dias.map((d) => d.kcal)), meta: prom(dias.map((d) => metasDia(est, d.f).kcal)), base: prom(dias.map((d) => metasDia(est, d.f).base)),
+    prot: prom(dias.map((d) => d.p)), protMeta: proteinaMeta(est), agua: agua.length ? prom(agua) * k.vasoMl / 1000 : null, sueno: prom(sueno),
+    entrenos: l.filter(entreno).length, series: v.reduce((n, x) => n + x.hechas, 0), mcd: est.comidas.mcd[lunes] ?? 0,
+    pesajes: pesos.length, tendencia: fin ? tendenciaEn(est, fin, ps) : null, cambio: fin && ps[0] <= antes ? tendenciaEn(est, fin, ps) - tendenciaEn(est, antes, ps) : null,
+    records: records(est).filter((x) => x.hitos.some((y) => y.f >= lunes && y.f <= l.at(-1))).map((x) => ({ id: x.id, serie: x.hitos.filter((y) => y.f <= l.at(-1)).at(-1).serie })),
+    hay: l.some((f) => conDatos(est, f))
+  };
+}
+/* Un solo foco para la semana que viene. Comer de menos va primero; nunca propone recortar por debajo del piso. */
+export function focoSemana(est, s) {
+  const k = est.config;
+  if (s.comida >= 3 && s.kcal < s.base * 0.75) return ['Come un poco más', `Promediaste ${fmt(s.kcal)} kcal, muy por debajo de tu meta. Así pierdes músculo y energía: acércate a ${fmt(s.base)}.`];
+  if (s.sueno !== null && s.sueno < 6.5) return ['Duerme un poco más', `Promediaste ${fmt(s.sueno, 1)} horas. Dormir mejor baja el hambre y ayuda a recuperar.`];
+  if (s.comida >= 3 && s.prot < s.protMeta * 0.85) return ['Sube la proteína', `Te faltaron unos ${fmt(s.protMeta - s.prot)} g al día. Un batido o una porción más de pollo casi lo cubre.`];
+  if (s.entrenos < 3) return ['Suma un entreno', 'Si hay poco tiempo, el Plan B de casa también cuenta.'];
+  if (s.comida >= 3 && s.kcal > s.meta * 1.05) return ['Ajusta las porciones', `Estuviste unas ${fmt(s.kcal - s.meta)} kcal al día sobre tu meta. Parte por bebidas, salsas y picoteo.`];
+  if (s.mcd > k.mcdMax) return ["Menos McDonald's", `Fueron ${s.mcd} y tu máximo es ${k.mcdMax}. Vuelve a tu plan normal, sin compensar.`];
+  if (s.agua !== null && s.agua < k.aguaMl / 1000 * 0.8) return ['Toma más agua', `Promediaste ${fmt(s.agua, 1)} L de ${fmt(k.aguaMl / 1000, 1)}.`];
+  if (s.pesajes < 3) return ['Pésate 3 veces', 'Con 3 pesajes o más tu tendencia es más confiable.'];
+  if (s.comida < 4) return ['Anota más comidas', 'Con 4 días o más por semana tu promedio y tu gasto real son más confiables.'];
+  return ['Repite esta semana', 'Vas bien. Lo mejor que puedes hacer es mantenerlo.'];
+}
 export function volumen(est, lunes) {
   const v = Object.fromEntries(SECTORES.map(([n]) => [n, { n, hechas: 0, plan: 0 }]));
   for (let i = 0; i < 7; i++) {

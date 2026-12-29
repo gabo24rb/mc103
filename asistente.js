@@ -3,7 +3,7 @@
 import { ALIMENTOS } from './data-foods.js';
 import { EJ, SESIONES } from './data-workouts.js';
 import {
-  GASTO, gastoReal, tendenciaEn, record, records, serieTxt, DIAS, SECTORES, ajusteSuave, checklist, diaSemana, difDias, ejerciciosDe, opcionesDe, sesionElegida, esc, faseDe, fechaLarga, fmt, hoy, itemsDia, lunesDe, medidasActuales, metasDia, modoDe, movimiento,
+  focoSemana, resumenSemana, GASTO, gastoReal, tendenciaEn, record, records, serieTxt, DIAS, SECTORES, ajusteSuave, checklist, diaSemana, difDias, ejerciciosDe, opcionesDe, sesionElegida, esc, faseDe, fechaLarga, fmt, hoy, itemsDia, lunesDe, medidasActuales, metasDia, modoDe, movimiento,
   pesajes, pesoMeta, pesoPromedio, proteinaMeta, racha, sector, sesionDe, sugerencia, sumarDias, tendencia, totales, volumen
 } from './motor.js';
 
@@ -130,6 +130,12 @@ export function crearAsistente(app) {
     [/racha|motiv|animo|flojera|no quiero|rendir|desanim|triste/, () => { const n = racha(est()), p = pesajes(est()).length; return { t: `${n ? `Llevas ${num(n, n === 1 ? ' día seguido' : ' días seguidos')}. ` : ''}${p ? `Ya tienes ${num(p, p === 1 ? ' pesaje registrado' : ' pesajes registrados')}. ` : ''}No necesitas ganas para partir: haz solo los primeros 10 minutos y después decides. Un día corto también suma.`, b: [b('Versión corta', 'plan-rapido'), b('Ver logros', 'ir', { tab: 'progreso', sub: 'logros' })] }; }],
     [/cintura|flanco|rollo|guata|abdomen|grasa/, () => { const m = medidasActuales(est()); return { t: `No se puede elegir de dónde sale la grasa: baja en todo el cuerpo con el déficit y la fuerza protege tu músculo. Tu cintura va en ${num(kg(m.cintura), ' cm')}. Mídela una vez por semana, a la misma hora.`, b: [b('Registrar medidas', 'medir')] }; }],
     [/progres|subir peso|cuanto peso|que peso/, (q) => { const id = ejercicio(q); return id ? rEjercicio(id) : { t: `Cuando completes todas las series con el máximo de repeticiones, sube un paso: 2,5 kg en la mayoría y 5 a 10 kg en prensa. La app te lo propone en cada ejercicio. Dime cuál quieres revisar.`, b: deHoy().slice(0, 4).map((i) => b(EJ[i].n, 'preguntar', { q: `¿Cómo hago ${EJ[i].n}?` })) }; }],
+    [/resumen.*seman|semana pasada|(como (voy|me fue|estuvo|va)|que tal).*semana/, (q) => {
+      const e = est(), l0 = lunesDe(hoy()), pasada = /pasada|anterior/.test(q) || !resumenSemana(e, l0).cerrados, l = pasada ? sumarDias(l0, -7) : l0, s = resumenSemana(e, l), ver = [b('Ver mi semana', 'ver-semana', { f: l })];
+      if (!s.hay) return { t: `${pasada ? 'La semana pasada' : 'Esta semana'} todavía no tiene registros.`, b: ver };
+      const x = [s.cambio === null ? '' : `Tendencia de peso: ${num(`${s.cambio > 0 ? '+' : s.cambio < 0 ? '−' : ''}${fmt(Math.abs(s.cambio), 1)}`, ' kg')}`, s.kcal === null ? '' : `Calorías: ${num(fmt(s.kcal))} al día`, s.prot === null ? '' : `Proteína: ${num(fmt(s.prot), ' g')} al día`, `Entrenos: ${num(s.entrenos)}`, s.records.length ? `Récords nuevos: ${num(s.records.length)}` : ''].filter(Boolean), [t, d] = focoSemana(e, s);
+      return { t: `${pasada ? 'Tu semana pasada' : 'Tu semana hasta hoy'}:${lista(x)}<b>${t}.</b> ${d}`, b: ver };
+    }],
     [/resumen|como voy|que (me )?falta|que sigue|pendiente/, rResumen],
     [/^(hola|buenas|buenos dias|hey|holi)/, () => ({ t: '¡Hola! ¿En qué te ayudo?', b: [] })],
     [/gracias|genial|bacan|perfecto/, () => ({ t: '¡De nada! Aquí estoy cuando me necesites.', b: [] })]

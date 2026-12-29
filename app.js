@@ -3,7 +3,7 @@ import { ALIMENTOS, CATEGORIAS, COMBOS, COMIDAS, EJEMPLOS } from './data-foods.j
 import { CALENTAMIENTO, CARDIO_CASA, EJ, ESTIRAMIENTO, IMAGENES, MODOS, REGLAS, SESIONES, enCasa, equipoDe, imagenDe } from './data-workouts.js';
 import {
   ANIMO, CAMPOS_CONFIG, CAMPOS_CUERPO, CAMPOS_MEDIDAS, DIAS, HABITOS, SECTORES, esquemaEj, habitosDe, sector, MESES, META_RACHA, MOMENTOS, PARTES, TODOS, altaProteina, bajaKcal, cargar, checklist, clave, cumplimiento, diaSemana, difDias,
-  GASTO, gastoReal, pesoComiendo, cambioTendencia, serieTendencia, tendenciaEn, tramosPeso, mejorQue, record, records, serieTxt, ejerciciosDe, elegido, opcionesDe, repsDe, sesionElegida, ultimaMedida, esFecha, esc, faseDe, fases, fechaCorta, fmt, fotosDB, grasaNavy, grasas, grupo, guardarEstado, hoy, itemsDia, kcalExtra, EXTRAS, extraDia, ajusteSuave, medallas, mejorRacha, proximaFoto, tendencia,
+  focoSemana, resumenSemana, GASTO, gastoReal, pesoComiendo, cambioTendencia, serieTendencia, tendenciaEn, tramosPeso, mejorQue, record, records, serieTxt, ejerciciosDe, elegido, opcionesDe, repsDe, sesionElegida, ultimaMedida, esFecha, esc, faseDe, fases, fechaCorta, fmt, fotosDB, grasaNavy, grasas, grupo, guardarEstado, hoy, itemsDia, kcalExtra, EXTRAS, extraDia, ajusteSuave, medallas, mejorRacha, proximaFoto, tendencia,
   leerNum, lunesDe, mayor, medidasActuales, metasDia, metasMacros, metasPara, minutosFuerza, modoDe, movimiento, pesajes, pesoActual, pesoIdeal, pesoMeta,
   pesoPromedio, proteinaMeta, proyeccion, racha, ritmo, sanear, semaforo, semanas, sesionDe, sugerencia, sumarDias, tipoDia, tmb, totales, valido, volumen
 } from './motor.js';
@@ -349,6 +349,31 @@ function tarjetaGasto(act) {
       ${dias > 0 ? `<li><span>Peso el ${fechaCorta(k.meta)}<small>Si comes esa meta todos los días</small></span><b class="num">≈ ${fmt(pesoComiendo(act, g.gasto, piso, dias), 0)} kg</b></li>` : ''}<li><span>Para mantener tu peso</span><b class="num">${r50(g.gasto)} kcal</b></li></ul>
     ${g.cortos ? `<p class="suave mt">${g.cortos === 1 ? '1 día parece incompleto y no se contó.' : `${g.cortos} días parecen incompletos y no se contaron.`}</p>` : ''}</section>${caja}`;
 }
+/* La semana en una pantalla, con la anterior al lado para comparar. */
+function tarjetaSemana(lunes) {
+  const s = resumenSemana(estado, lunes), a = resumenSemana(estado, sumarDias(lunes, -7)), k = estado.config, actual = lunes === lunesDe(hoy()), signo = (n) => (Math.abs(n) < 0.05 ? '0,0' : `${n < 0 ? '−' : '+'}${fmt(Math.abs(n), 1)}`);
+  if (!s.hay) return `<section class="tarjeta c"><h2>${actual ? 'Tu semana recién empieza' : 'Semana sin registros'}</h2><p class="suave mt">${actual ? 'Anota lo que quieras, en cualquier orden, y aquí verás el resumen.' : 'Puedes completar cualquier día desde Diario.'}</p></section>`;
+  const filas = [
+    ['Peso (tendencia)', s.cambio === null ? (s.tendencia === null ? null : `${fmt(s.tendencia, 1)} kg`) : `${signo(s.cambio)} kg`, a.cambio === null ? null : `${signo(a.cambio)} kg`],
+    ['Calorías por día', s.kcal === null ? null : fmt(s.kcal), a.kcal === null ? null : fmt(a.kcal), s.meta === null ? '' : `meta ${fmt(s.meta)}`],
+    ['Proteína por día', s.prot === null ? null : `${fmt(s.prot)} g`, a.prot === null ? null : `${fmt(a.prot)} g`, `meta ${fmt(s.protMeta)} g`],
+    ['Entrenos', String(s.entrenos), a.hay ? String(a.entrenos) : null, s.series ? `${s.series} ${s.series === 1 ? 'serie' : 'series'}` : ''],
+    ['Agua por día', s.agua === null ? null : `${fmt(s.agua, 1)} L`, a.agua === null ? null : `${fmt(a.agua, 1)} L`, `meta ${fmt(k.aguaMl / 1000, 1)} L`],
+    ['Sueño por noche', s.sueno === null ? null : `${fmt(s.sueno, 1)} h`, a.sueno === null ? null : `${fmt(a.sueno, 1)} h`],
+    ["McDonald's", String(s.mcd), a.hay ? String(a.mcd) : null, `máximo ${k.mcdMax}`]
+  ];
+  const [titulo, texto] = focoSemana(estado, s), listo = !actual || diaSemana(hoy()) === 0;
+  return `<section class="tarjeta"><h2>${actual ? 'Tu semana hasta hoy' : 'Resumen de la semana'}</h2><table class="semana num"><thead><tr><th scope="col"><span class="oculto">Dato</span></th><th scope="col">${actual ? 'Esta' : 'Esa'}</th><th scope="col">Anterior</th></tr></thead><tbody>${filas.map(([n, v, w, d]) => `<tr><th scope="row">${n}${d ? `<small>${d}</small>` : ''}</th><td><b>${v ?? '—'}</b></td><td>${w ?? '—'}</td></tr>`).join('')}</tbody></table>
+    ${s.records.length ? `<p class="mt"><b>🏆 ${s.records.length === 1 ? '1 récord nuevo' : `${s.records.length} récords nuevos`}</b></p><ul class="lista">${s.records.slice(0, 4).map((x) => `<li><span>${esc(EJ[x.id].n)}</span><b class="num">${serieTxt(x.id, x.serie)}</b></li>`).join('')}</ul>` : ''}
+    <p class="suave mt">${actual ? 'Calorías, proteína y agua se promedian sin contar hoy. ' : ''}Solo cuentan los días con dato: ${s.comida} de comida y ${s.pesajes} ${s.pesajes === 1 ? 'pesaje' : 'pesajes'}.${s.cortos ? ` ${s.cortos === 1 ? '1 día parece incompleto' : `${s.cortos} días parecen incompletos`} en comida.` : ''}</p></section>
+    ${listo ? `<p class="nota verde"><b>${lunes < sumarDias(lunesDe(hoy()), -7) ? 'El foco era' : 'Foco para la próxima'}: ${titulo.charAt(0).toLowerCase()}${titulo.slice(1)}.</b> ${texto}</p>` : ''}`;
+}
+/* Domingo: la semana que termina. Lunes y martes: la que pasó. */
+function avisoSemana() {
+  const d = diaSemana(hoy()), lunes = d === 0 ? lunesDe(hoy()) : d <= 2 ? sumarDias(lunesDe(hoy()), -7) : null;
+  if (!lunes || !resumenSemana(estado, lunes).hay) return '';
+  return `<button type="button" class="aviso-foto" data-accion="ver-semana" data-f="${lunes}"><i aria-hidden="true">📊</i><span><b>Tu resumen semanal está listo</b><small>${focoSemana(estado, resumenSemana(estado, lunes))[0]}</small></span><b aria-hidden="true">›</b></button>`;
+}
 /* Metas cortas: tramos ya logrados, el actual con su avance y los que vienen. */
 function tarjetaTramos(act) {
   const l = tramosPeso(estado);
@@ -373,7 +398,7 @@ const VISTAS = {
         ['o3', { pct: agua / k.aguaMl, valor: `${fmt(agua / 1000, 1)} L`, etiqueta: 'Agua', sub: `de ${fmt(k.aguaMl / 1000, 1)} L`, tono: 'verde', d: { accion: 'ir', tab: 'hoy', sub: 'checklist' } }],
         ['o4', { pct: k.mcdMax ? n / k.mcdMax : 0, valor: `${n}/${k.mcdMax}`, etiqueta: "McDonald's", sub: 'esta semana', tono: 'rojo', d: { accion: 'ir', tab: 'comida', sub: 'mcd' } }]]
         .map(([c, o]) => esfera({ ...o, tam: 108 }).replace('class="esfera', `class="${c} esfera`)).join('')}</section>
-    ${X.avisoFoto()}${R.avisoRespaldo()}
+    ${avisoSemana()}${X.avisoFoto()}${R.avisoRespaldo()}
     <button type="button" class="aviso-foto asis-aviso" data-accion="asistente"><i aria-hidden="true">💬</i><span><b>Asistente</b><small>${Y.siguiente()}</small></span><b aria-hidden="true">›</b></button>
     ${X.accesos()}
     ${tarjetaMinis(f)}
@@ -539,6 +564,7 @@ const VISTAS = {
   'progreso/semanal'() {
     const lunes = ui.progLunes ?? lunesDe(hoy()), l = semanaDe(lunes), prom = promPeso(l[0], l[6]), antes = promPeso(sumarDias(lunes, -7), sumarDias(lunes, -1)), cs = l.map((d) => cumplimiento(estado, d)), pts = pesajes(estado).filter((f) => f >= l[0] && f <= l[6]).map((f) => ({ f, v: estado.logs[f].peso }));
     return `${navega('nav-prog', `${fechaCorta(l[0])} – ${fechaCorta(l[6])}`, lunes > lunesDe(inicioVista()), lunes < lunesDe(hoy()))}
+    ${tarjetaSemana(lunes)}
     <section class="tarjeta"><h2 style="margin-bottom:12px">Adherencia</h2><div class="siete tira">${l.map((d, i) => punto({ txt: d <= hoy() ? cs[i].n : '·', bajo: L7[i], tono: cs[i].tono, hoy: d === hoy(), d: { accion: d <= hoy() ? 'detalle-dia' : 'nada', f: d }, aria: `${DIAS[diaSemana(d)]}: ${cs[i].n} de 5` })).join('')}</div>
       <div class="mt">${leyendaTonos([['verde', '4 o 5'], ['amarillo', '2 o 3, o en curso'], ['rojo', '0 o 1'], ['beige', 'Sin registro']])}</div></section>
     <section class="tarjeta"><div class="fila"><h2>Peso de la semana</h2><span class="num"><b>${prom === null ? '—' : `${fmt(prom, 1)} kg`}</b></span></div>
@@ -1047,6 +1073,7 @@ const ACCIONES = {
   'plato-elegir'(d) { plato.nombre = $('#plato-nombre').value; abrirPorcion(d.id, 'plato'); }, 'plato-quitar'(d) { plato.nombre = $('#plato-nombre').value; plato.items.splice(Number(d.i), 1); abrirPlato(); },
   // Plan y progreso
   semana(d) { ui.semana = Number(d.n); render(); }, 'ver-dias'(d) { ui.lunes = lunesDe(d.f); ui.dia = d.f; ir('plan', 'diario'); }, 'dia-plan'(d) { ui.dia = d.f; render(); },
+  'ver-semana'(d) { ui.progLunes = d.f; ACCIONES.ir({ tab: 'progreso', sub: 'semanal' }); },
   'rango-peso'(d) { ui.rangoPeso = d.id; render(); },
   'editar-dia'(d) { ui.ayer = d.f < hoy() && d.f; ir('hoy', 'checklist'); },
   'detalle-dia'(d) { ui.dia = d.f; ir('progreso', 'diario'); },
@@ -1248,7 +1275,7 @@ if (!estado.perfil.onboarding) abrirOnboarding();
 navigator.storage?.persist?.().catch(() => {});
 
 /* Debe coincidir con CACHE en sw.js. */
-const VERSION = 'mc103-v10';
+const VERSION = 'mc103-v11';
 if ('serviceWorker' in navigator) {
   // La versión nueva se activa sola (skipWaiting) y la página se recarga una vez para usarla.
   const habia = !!navigator.serviceWorker.controller;
