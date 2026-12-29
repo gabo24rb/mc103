@@ -1,6 +1,8 @@
 /* MC103 · Motor: fechas, validación, persistencia, cálculo, fases y cumplimiento. Sin interfaz. */
 import { CATEGORIAS, COMIDAS, SECCIONES } from './data-foods.js';
-import { MODOS, SEMANA_BASE, FASES, EJ, SESIONES, EXIGENTES, enCasa, equipoDe } from './data-workouts.js';
+import { DISCOS, MODOS, SEMANA_BASE, FASES, EJ, SESIONES, EXIGENTES, enCasa, equipoDe } from './data-workouts.js';
+
+export const NOTA_MAX = 200;
 
 /* ───────────── 1. Fechas (siempre 'AAAA-MM-DD' en hora local) ───────────── */
 export const aFecha = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -83,6 +85,9 @@ export const porDefecto = () => ({
     semana: [...SEMANA_BASE],
     registros: {},                            // { fecha: { ejercicio: { tope, s: [{ kg, reps, ok }] } } }
     pesos: {}, cambios: {},                   // peso inicial por ejercicio; { fecha: { original: reemplazo } }
+    notas: {},                                // { ejercicio: texto fijo, por ejemplo la altura del asiento }
+    barras: {},                               // { ejercicio: kg de la barra vacía }
+    discos: [...DISCOS],                      // discos que hay en el gimnasio
     preferidos: {},                           // { original: reemplazo } elegido para siempre
     sumados: {}                               // { fecha: [ejercicio] } agregados por gusto ese día
   }
@@ -173,13 +178,16 @@ export function sanear(crudo) {
     if (!esFecha(f) || !esObj(d)) continue;
     e.rutinas.registros[f] = {};
     for (const [id, r] of Object.entries(d)) if (Object.hasOwn(EJ, id) && Array.isArray(r?.s)) {
-      e.rutinas.registros[f][id] = { tope: numONulo(r.tope) ?? 12, s: r.s.map((x) => ({ kg: numONulo(x?.kg), reps: numONulo(x?.reps), ok: x?.ok === true })) };
+      e.rutinas.registros[f][id] = { tope: numONulo(r.tope) ?? 12, s: r.s.map((x) => ({ kg: numONulo(x?.kg), reps: numONulo(x?.reps), ok: x?.ok === true, ...(Number.isInteger(x?.rir) && x.rir >= 0 && x.rir <= 4 ? { rir: x.rir } : {}) })) };
     }
   }
   for (const [id, kg] of Object.entries(esObj(rut.pesos) ? rut.pesos : {})) if (Object.hasOwn(EJ, id) && numONulo(kg) !== null) e.rutinas.pesos[id] = kg;
   for (const [f, d] of Object.entries(esObj(rut.cambios) ? rut.cambios : {})) {
     if (esFecha(f) && esObj(d)) e.rutinas.cambios[f] = Object.fromEntries(Object.entries(d).filter(([x, y]) => Object.hasOwn(EJ, x) && Object.hasOwn(EJ, y)));
   }
+  for (const [id, t] of Object.entries(esObj(rut.notas) ? rut.notas : {})) if (Object.hasOwn(EJ, id) && typeof t === 'string' && t.trim()) e.rutinas.notas[id] = t.trim().slice(0, NOTA_MAX);
+  for (const [id, kg] of Object.entries(esObj(rut.barras) ? rut.barras : {})) if (Object.hasOwn(EJ, id) && numONulo(kg) !== null && kg >= 0 && kg <= 60) e.rutinas.barras[id] = kg;
+  if (Array.isArray(rut.discos)) { const l = DISCOS.filter((d) => rut.discos.includes(d)); if (l.length) e.rutinas.discos = l; }
   for (const [x, y] of Object.entries(esObj(rut.preferidos) ? rut.preferidos : {})) if (Object.hasOwn(EJ, x) && typeof y === 'string' && Object.hasOwn(EJ, y)) e.rutinas.preferidos[x] = y;
   for (const [f, l] of Object.entries(esObj(rut.sumados) ? rut.sumados : {})) {
     if (esFecha(f) && Array.isArray(l)) e.rutinas.sumados[f] = [...new Set(l.filter((x) => typeof x === 'string' && Object.hasOwn(EJ, x)))];
@@ -481,17 +489,38 @@ export const repsDe = (slot, id) => (id === slot.id ? slot.reps : EJ[id].r ?? (E
 export const minutosFuerza = (l) => Math.round(l.reduce((s, x) => s + x.series * (45 + x.desc) + 45, 0) / 60);
 
 /* Sobrecarga progresiva: si la última vez completó todas las series al tope, sube un paso. */
+/* Qué ejercicios se cargan con discos y cómo: kg de la barra vacía y lados donde se cargan. */
+export function cargaDe(est, id) {
+  const k = equipoDe(id).k, conDiscos = ['barra', 'smith'].includes(k) || /^(prensa|hack|remo_t|gem_prensa)/.test(id);
+  if (!conDiscos || !EJ[id].kg) return null;
+  return { barra: est.rutinas.barras[id] ?? (k !== 'barra' || id === 'remo_t' ? 0 : EJ[id].kg <= 20 ? 10 : 20), lados: id === 'remo_t' ? 1 : 2, fija: k !== 'barra' || id === 'remo_t' };
+}
+/* Menor cantidad de discos por lado para llegar al total. Si no se puede exacto, entrega los totales posibles más cercanos. */
+export function calcularDiscos(total, barra, discos, lados = 2) {
+  if (!(total >= barra)) return { exacto: false, por: [], menor: null, mayor: barra };
+  const U = 4, meta = Math.round((total - barra) / lados * U * 1e6) / 1e6, tope = Math.ceil(meta) + 25 * U, d = discos.map((x) => Math.round(x * U)), n = Array(tope + 1).fill(Infinity), ult = Array(tope + 1).fill(0);
+  n[0] = 0;
+  for (let i = 1; i <= tope; i++) for (const x of d) if (x <= i && n[i - x] + 1 < n[i]) { n[i] = n[i - x] + 1; ult[i] = x; }
+  const armar = (i) => { const l = []; for (; i > 0; i -= ult[i]) l.push(ult[i] / U); return l.sort((a, b) => b - a); }, kg = (i) => barra + i / U * lados;
+  if (Number.isInteger(meta) && n[meta] < Infinity) return { exacto: true, por: armar(meta), menor: total, mayor: total };
+  let a = Math.floor(meta), b = Math.ceil(meta);
+  while (a > 0 && n[a] === Infinity) a--;
+  while (b <= tope && n[b] === Infinity) b++;
+  return { exacto: false, por: [], menor: kg(a), mayor: b <= tope ? kg(b) : null };
+}
 export function sugerencia(est, id, f) {
   const x = EJ[id], reg = est.rutinas.registros;
   const u = Object.keys(reg).filter((d) => d < f && reg[d][id]?.s.some((s) => s.ok)).sort().pop();
   if (!u) return { kg: est.rutinas.pesos[id] ?? x.kg, txt: null };
   const { s, tope } = reg[u][id], ult = s.filter((q) => q.ok), kg = Math.max(...ult.map((q) => q.kg ?? 0));
   const pleno = ult.length === s.length && ult.every((q) => (q.reps ?? 0) >= tope);
+  const rir = ult.map((q) => q.rir).filter((q) => q !== undefined), sobra = rir.length ? Math.min(...rir) : null;
   const antes = `El ${fechaCorta(u)}: ${ult.map((q) => `${kg ? `${fmt(q.kg, q.kg % 1 ? 1 : 0)}×` : ''}${q.reps}`).join(', ')}.`;
+  if (!pleno && sobra >= 3) return { kg, txt: `${antes} Te quedaban ${sobra} repeticiones o más: haz más por serie antes de subir el peso.` };
   if (!pleno) return { kg, txt: `${antes} Repite ${kg ? `${fmt(kg, kg % 1 ? 1 : 0)} kg` : 'igual'} y busca una repetición más.` };
   if (!kg) return { kg, txt: `${antes} Completaste el tope: hazlo más lento o suma una pausa.` };
   const nuevo = x.ayuda ? Math.max(0, kg - x.paso) : kg + x.paso;
-  return { kg: nuevo, sube: true, txt: `${antes} ¡Completaste el tope! Prueba ${fmt(nuevo, nuevo % 1 ? 1 : 0)} kg${x.ayuda ? ' de ayuda' : ''}.` };
+  return { kg: nuevo, sube: true, txt: `${antes} ¡Completaste el tope! Prueba ${fmt(nuevo, nuevo % 1 ? 1 : 0)} kg${x.ayuda ? ' de ayuda' : ''}.${sobra === 0 ? ` Fue al límite, así que si no te sale, repite ${fmt(kg, kg % 1 ? 1 : 0)} kg.` : ''}` };
 }
 
 /* ── Récords ──
@@ -501,7 +530,7 @@ export const mejorQue = (id, a, b) => { const d = ((a.kg ?? 0) - (b.kg ?? 0)) * 
 export function historial(est, id) {
   const reg = est.rutinas.registros;
   return Object.keys(reg).filter((f) => reg[f][id]).sort().map((f) => {
-    const s = reg[f][id].s.filter((q) => q.ok && q.reps > 0).map((q) => ({ kg: q.kg ?? 0, reps: q.reps }));
+    const s = reg[f][id].s.filter((q) => q.ok && q.reps > 0).map((q) => ({ kg: q.kg ?? 0, reps: q.reps, ...(q.rir === undefined ? {} : { rir: q.rir }) }));
     return s.length ? { f, s, mejor: s.reduce((m, q) => (mejorQue(id, q, m) ? q : m)) } : null;
   }).filter(Boolean);
 }

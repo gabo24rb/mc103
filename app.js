@@ -1,9 +1,9 @@
 /* MC103 · Interfaz: vistas, acciones, buscador y arranque. Los datos viven solo en este dispositivo. */
 import { ALIMENTOS, CATEGORIAS, COMBOS, COMIDAS, EJEMPLOS } from './data-foods.js';
-import { CALENTAMIENTO, CARDIO_CASA, EJ, ESTIRAMIENTO, IMAGENES, MODOS, REGLAS, SESIONES, enCasa, equipoDe, imagenDe } from './data-workouts.js';
+import { CALENTAMIENTO, CARDIO_CASA, DISCOS, EJ, ESTIRAMIENTO, IMAGENES, MODOS, REGLAS, SESIONES, enCasa, equipoDe, imagenDe } from './data-workouts.js';
 import {
   ANIMO, CAMPOS_CONFIG, CAMPOS_CUERPO, CAMPOS_MEDIDAS, DIAS, HABITOS, SECTORES, esquemaEj, habitosDe, sector, MESES, META_RACHA, MOMENTOS, PARTES, TODOS, altaProteina, bajaKcal, cargar, checklist, clave, cumplimiento, diaSemana, difDias,
-  focoSemana, resumenSemana, GASTO, gastoReal, pesoComiendo, cambioTendencia, serieTendencia, tendenciaEn, tramosPeso, mejorQue, record, records, serieTxt, ejerciciosDe, elegido, opcionesDe, repsDe, sesionElegida, ultimaMedida, esFecha, esc, faseDe, fases, fechaCorta, fmt, fotosDB, grasaNavy, grasas, grupo, guardarEstado, hoy, itemsDia, kcalExtra, EXTRAS, extraDia, ajusteSuave, medallas, mejorRacha, proximaFoto, tendencia,
+  NOTA_MAX, calcularDiscos, cargaDe, focoSemana, resumenSemana, GASTO, gastoReal, pesoComiendo, cambioTendencia, serieTendencia, tendenciaEn, tramosPeso, mejorQue, record, records, serieTxt, ejerciciosDe, elegido, opcionesDe, repsDe, sesionElegida, ultimaMedida, esFecha, esc, faseDe, fases, fechaCorta, fmt, fotosDB, grasaNavy, grasas, grupo, guardarEstado, hoy, itemsDia, kcalExtra, EXTRAS, extraDia, ajusteSuave, medallas, mejorRacha, proximaFoto, tendencia,
   leerNum, lunesDe, mayor, medidasActuales, metasDia, metasMacros, metasPara, minutosFuerza, modoDe, movimiento, pesajes, pesoActual, pesoIdeal, pesoMeta,
   pesoPromedio, proteinaMeta, proyeccion, racha, ritmo, sanear, semaforo, semanas, sesionDe, sugerencia, sumarDias, tipoDia, tmb, totales, valido, volumen
 } from './motor.js';
@@ -177,8 +177,8 @@ function abrirRecord(id) {
   const que = peso ? (x.ayuda ? 'Kilos de ayuda' : 'Kilos de tu mejor serie') : x.seg ? 'Segundos' : 'Repeticiones';
   abrirHoja(x.n, `<div class="record-top"><span aria-hidden="true">🏆</span><div><b class="num">${serieTxt(id, r.mejor)}</b><p class="suave num">${fechaCorta(r.f)}${av ? ` · ${av} desde que partiste` : r.h.length > 1 ? ' · tu marca de partida' : ' · primera sesión'}</p></div></div>
     ${r.h.length > 1 ? `<h3 class="mt">${que}</h3>${grafico({ desde: a, hasta: z, ejeX: [[a, fechaCorta(a)], [z, fechaCorta(z)]], aria: `${que} por sesión en ${x.n}`, unidad: peso ? ' kg' : x.seg ? ' s' : ' reps', capas: [{ nombre: x.ayuda ? 'Mientras más baja, mejor' : 'Mejor serie de cada sesión', tono: 'verde', puntos: true, fin: true, pts }] })}` : '<p class="nota beige mt">Con tu próxima sesión de este ejercicio aparece el gráfico.</p>'}
-    <h3 class="mt">Sesiones</h3><ul class="lista">${[...r.h].reverse().slice(0, 12).map((q) => `<li><span style="flex:1">${fechaCorta(q.f)}${hitos.has(q.f) ? ` ${chip('Récord', 'verde')}` : ''}<small class="num">${q.s.map((s) => serieTxt(id, s)).join(', ')}</small></span><button type="button" class="btn chico" data-accion="borrar-sesion" data-id="${id}" data-f="${q.f}" aria-label="Borrar la sesión del ${fechaCorta(q.f)}">Borrar</button></li>`).join('')}</ul>
-    <p class="suave mt">Si anotaste mal un peso, borra esa sesión y el récord se recalcula.</p>
+    <h3 class="mt">Sesiones</h3><ul class="lista">${[...r.h].reverse().slice(0, 12).map((q) => `<li><span style="flex:1">${fechaCorta(q.f)}${hitos.has(q.f) ? ` ${chip('Récord', 'verde')}` : ''}<small class="num">${q.s.map((s) => `${serieTxt(id, s)}${s.rir === undefined ? '' : ` (+${RESERVA[s.rir].replace('+', '')})`}`).join(', ')}</small></span><button type="button" class="btn chico" data-accion="borrar-sesion" data-id="${id}" data-f="${q.f}" aria-label="Borrar la sesión del ${fechaCorta(q.f)}">Borrar</button></li>`).join('')}</ul>
+    ${r.h.some((q) => q.s.some((s) => s.rir !== undefined)) ? '<p class="suave mt">Entre paréntesis, las repeticiones que te quedaban.</p>' : ''}<p class="suave mt">Si anotaste mal un peso, borra esa sesión y el récord se recalcula.</p>
     <button type="button" class="btn ancho mt" data-accion="ficha" data-id="${id}">Ver cómo se hace</button>`);
 }
 const conSeries = (id) => !!estado.rutinas.registros[fDia()]?.[id]?.s?.some((s) => s?.ok);
@@ -194,6 +194,37 @@ function demo(id, archivo) {
 const metaEj = (x, reps, slot, sug) => `<div class="meta-ej"><span><b class="num">${slot.series}</b>series</span><span><b class="num">${reps[0]}–${reps[1]}</b>${x.seg ? 'segundos' : 'reps'}${x.lado ? '<br>por lado' : ''}</span><span><b class="num">${sug.kg ? kg(sug.kg) : '—'}</b>${sug.kg ? (x.ayuda ? 'kg de ayuda' : 'kg sugeridos') : 'peso corporal'}</span><span><b class="num">${slot.desc || '—'}</b>${slot.desc ? 's descanso' : 'pasa al par'}</span></div>`;
 const comoHacer = (x) => `<ul class="como">${x.tips.map((t) => `<li>${t}</li>`).join('')}<li class="mal"><b>Error común:</b> ${x.err}</li></ul>`;
 const CREDITO = '<p class="suave c credito">Ilustraciones: <a href="https://github.com/everkinetic/data" target="_blank" rel="noopener">Everkinetic</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0</a>), adaptadas, y dibujos propios.</p>';
+/* ── Ayudas para entrenar: nota fija, discos y esfuerzo ── */
+const kd = (n) => fmt(n, n % 1 ? (Math.round(n * 100) % 10 ? 2 : 1) : 0);
+const ayudasEj = (id) => {
+  const n = estado.rutinas.notas[id];
+  return `${n ? `<button type="button" class="nota-ej" data-accion="nota-ej" data-id="${id}" aria-label="Editar nota"><i aria-hidden="true">📌</i><span>${esc(n)}</span></button>` : ''}<div class="botones ayudas">${n ? '' : `<button type="button" class="btn chico" data-accion="nota-ej" data-id="${id}">📌 Agregar nota</button>`}${cargaDe(estado, id) ? `<button type="button" class="btn chico" data-accion="discos" data-id="${id}">Calcular discos</button>` : ''}</div>`;
+};
+const RESERVA = ['0', '1', '2', '3', '4+'];
+const filaEsfuerzo = (id, n, s) => `<div class="esfuerzo"><span>¿Cuántas más podías hacer?</span><div>${RESERVA.map((t, v) => `<button type="button" class="btn" data-accion="reserva" data-ej="${id}" data-n="${n}" data-v="${v}" aria-pressed="${s?.rir === v}">${t}</button>`).join('')}</div></div>`;
+let disco = null;                                            // { id, total } mientras la hoja de discos está abierta
+function dibujoDiscos() {
+  const c = cargaDe(estado, disco.id), r = calcularDiscos(disco.total, c.barra, estado.rutinas.discos, c.lados), lado = c.lados === 1 ? 'en total' : 'por lado', ir = (v) => `<button type="button" class="btn" data-accion="discos-total" data-v="${v}">${kd(v)} kg</button>`;
+  if (!(disco.total > 0)) return '<p class="suave">Escribe el peso total.</p>';
+  if (disco.total < c.barra) return `<p class="nota beige">La barra sola ya pesa ${kd(c.barra)} kg.</p>`;
+  if (!r.exacto) return `<p class="nota beige">Con tus discos no se arma ${kd(disco.total)} kg exacto. Lo más cercano:</p><div class="botones mt">${[r.menor, r.mayor].filter((v, i, l) => v !== null && l.indexOf(v) === i).map(ir).join('')}</div>`;
+  if (!r.por.length) return '<p class="nota verde"><b>Solo la barra</b>, sin discos.</p>';
+  const cuenta = [...new Set(r.por)].map((d) => [d, r.por.filter((x) => x === d).length]);
+  return `<div class="barra-discos" aria-hidden="true"><i class="eje"></i>${r.por.slice(0, 9).map((d) => `<i class="disco d${DISCOS.indexOf(d)}">${kd(d)}</i>`).join('')}<i class="punta"></i></div><p class="c"><b class="num">${cuenta.map(([d, n]) => `${n} de ${kd(d)}`).join(' + ')}</b> kg ${lado}</p>`;
+}
+function abrirDiscos(id, total) {
+  const c = cargaDe(estado, id), s = estado.rutinas.registros[fDia()]?.[id]?.s.filter((q) => q.kg).at(-1)?.kg;
+  disco = { id, total: total ?? s ?? sugerencia(estado, id, fDia()).kg };
+  abrirHoja('Calcular discos', `<p class="suave">${EJ[id].n}</p><div class="campos mt"><label class="campo">Peso total (kg)<input id="disco-total" inputmode="decimal" autocomplete="off" value="${kd(disco.total)}"></label><label class="campo">${c.fija ? 'Peso propio (kg)' : 'Barra vacía (kg)'}<input id="disco-barra" inputmode="decimal" autocomplete="off" value="${kd(c.barra)}"></label></div>
+    <div id="disco-dibujo" class="mt" aria-live="polite">${dibujoDiscos()}</div>
+    ${c.fija ? '<p class="suave mt">En máquinas y Smith el peso propio cambia según la marca. Si no lo sabes, deja 0 y cuenta solo los discos.</p>' : ''}
+    <h3 class="mt">Discos que hay en tu gimnasio</h3><div class="botones" id="disco-hay">${DISCOS.map((d) => `<button type="button" class="btn" data-accion="disco-hay" data-v="${d}" aria-pressed="${estado.rutinas.discos.includes(d)}">${kd(d)}</button>`).join('')}</div>`);
+}
+const pintarDiscos = () => { $('#disco-dibujo').innerHTML = dibujoDiscos(); };
+function abrirNota(id) {
+  const n = estado.rutinas.notas[id] ?? '';
+  abrirHoja('Nota del ejercicio', `<p class="suave">${EJ[id].n}. La verás cada vez que te toque.</p><form data-form="nota-ej" data-id="${id}" novalidate class="mt"><label class="campo todo">Tu nota<textarea name="nota" rows="3" maxlength="${NOTA_MAX}" placeholder="Ej.: asiento en el 4, agarre ancho">${esc(n)}</textarea></label><button class="btn pri ancho mt">Guardar nota</button></form>${n ? `<button type="button" class="btn ancho mt" data-accion="borrar-nota" data-id="${id}">Borrar nota</button>` : ''}`);
+}
 const sumadosHoy = () => estado.rutinas.sumados[fDia()] ?? [];
 function abrirFicha(id) {
   const x = EJ[id], s = esquemaHoy(id), sug = sugerencia(estado, id, fDia()), sid = sesionDe(estado, fDia()), plan = sid ? ejerciciosDe(sid, faseDe(estado, fDia()).n, modoDe(estado, fDia()) === 'casa').some((q) => reemplazo(q.id) === id) : false, ya = sumadosHoy().includes(id);
@@ -212,11 +243,12 @@ function tarjetaEj(slot, i, indice) {
     <div class="cuerpo">
       ${demo(id)}${metaEj(x, reps, slot, sug)}
       ${sug.txt ? `<p class="nota ${sug.sube ? 'verde' : 'beige'}" style="margin-bottom:12px">${sug.txt}</p>` : ''}
+      ${ayudasEj(id)}
       ${lineaRecord(id)}
       <label class="campo" style="margin-bottom:12px">${x.ayuda ? 'Ayuda inicial (kg)' : 'Peso inicial (kg)'}<input data-peso="${id}" inputmode="decimal" autocomplete="off" value="${String(estado.rutinas.pesos[id] ?? x.kg).replace('.', ',')}"></label>
       <div class="series"><div class="serie cab"><span>Serie</span><span>${x.ayuda ? 'kg de ayuda' : 'kg'}</span><span>${x.seg ? 'segundos' : 'reps'}</span><span>Hecha</span></div>
       ${Array.from({ length: slot.series }, (_, n) => { const s = reg?.s[n], q = datos({ ej: id, n, series: slot.series, tope: reps[1], desc: slot.desc });
-        return `<div class="serie"><b>${n + 1}</b><input${q} data-c="kg" inputmode="decimal" autocomplete="off" aria-label="Kilos, serie ${n + 1}" value="${s?.kg != null ? String(s.kg).replace('.', ',') : ''}" placeholder="${kg(sug.kg)}"><input${q} data-c="reps" inputmode="numeric" autocomplete="off" aria-label="${x.seg ? 'Segundos' : 'Repeticiones'}, serie ${n + 1}" value="${s?.reps ?? ''}" placeholder="${reps[0]}"><button type="button" class="btn" data-accion="serie"${q} aria-pressed="${!!s?.ok}" aria-label="Serie ${n + 1} hecha">✓</button></div>`; }).join('')}</div>
+        return `<div class="serie">${x.seg ? `<b>${n + 1}</b>` : `<button type="button" class="num-serie" data-accion="esfuerzo" data-ej="${id}" data-n="${n}" aria-expanded="${ui.esf === `${id}|${n}`}" aria-label="Serie ${n + 1}${s?.rir === undefined ? ', anotar esfuerzo' : `, te quedaban ${RESERVA[s.rir]}`}"><b>${n + 1}</b>${s?.rir === undefined ? '' : `<small>+${s.rir}${s.rir === 4 ? '…' : ''}</small>`}</button>`}<input${q} data-c="kg" inputmode="decimal" autocomplete="off" aria-label="Kilos, serie ${n + 1}" value="${s?.kg != null ? String(s.kg).replace('.', ',') : ''}" placeholder="${kg(sug.kg)}"><input${q} data-c="reps" inputmode="numeric" autocomplete="off" aria-label="${x.seg ? 'Segundos' : 'Repeticiones'}, serie ${n + 1}" value="${s?.reps ?? ''}" placeholder="${reps[0]}"><button type="button" class="btn" data-accion="serie"${q} aria-pressed="${!!s?.ok}" aria-label="Serie ${n + 1} hecha">✓</button></div>${ui.esf === `${id}|${n}` && !x.seg ? filaEsfuerzo(id, n, s) : ''}`; }).join('')}</div>
       ${slot.desc ? `<div class="sep">${bloqueCrono(slot.id, slot.desc)}</div>` : ''}
       <div class="sep"><h3>¿Cómo se hace?</h3>${comoHacer(x)}</div>
       ${slot.sumado ? `<button type="button" class="btn ancho mt" data-accion="sumar-ej" data-id="${slot.id}">Quitar de hoy</button>` : `<button type="button" class="btn ancho mt" data-accion="cambiar" data-id="${slot.id}">Ver todas las opciones</button>${fijo ? '' : `<button type="button" class="btn ancho mt" data-accion="fijar-ej" data-id="${slot.id}">Usar siempre este ejercicio</button>`}`}
@@ -991,6 +1023,7 @@ const ACCIONES = {
     const s = serieDe(d), fila = b.parentElement;
     const antes = record(estado, d.ej);
     s.ok = !s.ok;
+    ui.esf = s.ok && s.rir === undefined && !EJ[d.ej].seg ? `${d.ej}|${d.n}` : null;
     if (s.ok) {
       for (const c of ['kg', 'reps']) if (s[c] === null) s[c] = leerNum($(`[data-c=${c}]`, fila).placeholder, c === 'kg' ? 1 : 0) || 0;
       const slot = b.closest('[data-k]').dataset.k.slice(3);
@@ -999,6 +1032,22 @@ const ACCIONES = {
     guardar('rutinas'); render();
     // Avisa solo si ya había una sesión anterior con la cual comparar.
     if (s.ok && s.reps > 0 && antes && antes.h[0].f < fDia() && mejorQue(d.ej, { kg: s.kg ?? 0, reps: s.reps }, antes.mejor)) toast(`🏆 ¡Nuevo récord! ${serieTxt(d.ej, { kg: s.kg ?? 0, reps: s.reps })}`, 'Ver', () => abrirRecord(d.ej));
+  },
+  esfuerzo(d) { const k = `${d.ej}|${d.n}`; ui.esf = ui.esf === k ? null : k; render(); },
+  reserva(d, b) {
+    const q = $('.serie [data-accion=serie]', b.closest('.series')).dataset, s = serieDe({ ...q, n: Number(d.n) }), v = Number(d.v);
+    if (s.rir === v) delete s.rir; else s.rir = v;
+    ui.esf = null; guardar('rutinas'); render();
+  },
+  'nota-ej': (d) => abrirNota(d.id),
+  'borrar-nota'(d) { const n = estado.rutinas.notas[d.id]; delete estado.rutinas.notas[d.id]; hoja.close(); guardar('rutinas'); render(); toast('Nota borrada', 'Deshacer', () => { estado.rutinas.notas[d.id] = n; guardar('rutinas'); render(); }); },
+  discos: (d) => abrirDiscos(d.id),
+  'discos-total'(d) { disco.total = Number(d.v); $('#disco-total').value = kd(disco.total); pintarDiscos(); },
+  'disco-hay'(d, b) {
+    const v = Number(d.v), l = estado.rutinas.discos, hay = l.includes(v);
+    if (hay && l.length === 1) return toast('Deja al menos un disco.');
+    estado.rutinas.discos = DISCOS.filter((x) => (x === v ? !hay : l.includes(x)));
+    b.setAttribute('aria-pressed', String(!hay)); guardar('rutinas'); pintarDiscos();
   },
   'ver-record': (d) => abrirRecord(d.id),
   'zona-rec'(d) { ui.zonaRec = d.id; render(); },
@@ -1097,6 +1146,11 @@ const ACCIONES = {
   }
 };
 const FORMS = {
+  'nota-ej'(form) {
+    const t = form.elements.nota.value.trim().slice(0, NOTA_MAX), id = form.dataset.id;
+    if (t) estado.rutinas.notas[id] = t; else delete estado.rutinas.notas[id];
+    hoja.close(); if (guardar('rutinas')) toast(t ? 'Nota guardada' : 'Sin nota'); render();
+  },
   habito(form) {
     const nombre = form.elements.nombre.value.trim(), k = estado.config.habitos;
     if (!nombre) return mostrarError(form, { campo: form.elements.nombre, error: 'Escribe un nombre.' });
@@ -1207,6 +1261,8 @@ document.addEventListener('input', (ev) => {
   const t = ev.target;
   if (t.id === 'q') { ui.q = t.value; pintarLocales(); return; }
   if (t.id === 'plato-q') return filtrarPlato(t.value);
+  if (t.id === 'disco-total') { const v = leerNum(t.value, 2); disco.total = v > 0 && v <= 600 ? v : 0; pintarDiscos(); return; }
+  if (t.id === 'disco-barra') { const v = leerNum(t.value, 2); if (v >= 0 && v <= 60) { estado.rutinas.barras[disco.id] = v; guardar('rutinas'); pintarDiscos(); } return; }
   if (t.id === 'exacto') {
     por.modo = t.dataset.modo; por.n = leerNum(t.value, 1) || 0; $('#pv').innerHTML = vistaPrevia();
     document.querySelectorAll('[data-accion=atajo]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.modo === por.modo && Number(b.dataset.n) === por.n)));
@@ -1275,7 +1331,7 @@ if (!estado.perfil.onboarding) abrirOnboarding();
 navigator.storage?.persist?.().catch(() => {});
 
 /* Debe coincidir con CACHE en sw.js. */
-const VERSION = 'mc103-v11';
+const VERSION = 'mc103-v12';
 if ('serviceWorker' in navigator) {
   // La versión nueva se activa sola (skipWaiting) y la página se recarga una vez para usarla.
   const habia = !!navigator.serviceWorker.controller;

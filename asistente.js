@@ -3,7 +3,7 @@
 import { ALIMENTOS } from './data-foods.js';
 import { EJ, SESIONES } from './data-workouts.js';
 import {
-  focoSemana, resumenSemana, GASTO, gastoReal, tendenciaEn, record, records, serieTxt, DIAS, SECTORES, ajusteSuave, checklist, diaSemana, difDias, ejerciciosDe, opcionesDe, sesionElegida, esc, faseDe, fechaLarga, fmt, hoy, itemsDia, lunesDe, medidasActuales, metasDia, modoDe, movimiento,
+  calcularDiscos, focoSemana, resumenSemana, GASTO, gastoReal, tendenciaEn, record, records, serieTxt, DIAS, SECTORES, ajusteSuave, checklist, diaSemana, difDias, ejerciciosDe, opcionesDe, sesionElegida, esc, faseDe, fechaLarga, fmt, hoy, itemsDia, lunesDe, medidasActuales, metasDia, modoDe, movimiento,
   pesajes, pesoMeta, pesoPromedio, proteinaMeta, racha, sector, sesionDe, sugerencia, sumarDias, tendencia, totales, volumen
 } from './motor.js';
 
@@ -93,6 +93,14 @@ export function crearAsistente(app) {
 
   /* Orden importa: primero seguridad, después lo específico y al final lo general. */
   const REGLAS = [
+    [/\bdiscos?\b/, (q) => {
+      const n = Number(q.match(/\d+([.,]\d+)?/)?.[0].replace(',', '.')), l = est().rutinas.discos;
+      if (!n || n > 600) return { t: 'Dime el peso total, por ejemplo “discos para 60 kg”. También está el botón <b>Calcular discos</b> dentro de cada ejercicio con barra.', b: [b('Ver mi rutina', 'ir', { tab: 'rutina', sub: 'hoy' })] };
+      if (n < 20) return { t: 'Una barra olímpica vacía ya pesa cerca de 20 kg.' };
+      const r = calcularDiscos(n, 20, l), v = (x) => fmt(x, x % 1 ? (x * 10 % 1 ? 2 : 1) : 0);
+      return { t: r.exacto ? (r.por.length ? `Para ${num(v(n), ' kg')} con barra de 20 kg, pon por lado: ${num(r.por.map(v).join(' + '), ' kg')}.` : 'Es la barra de 20 kg sola, sin discos.') : `Con tus discos no se arma exacto. Lo más cercano: ${[r.menor, r.mayor].filter((x) => x !== null).map((x) => num(v(x), ' kg')).join(' o ')}.` };
+    }],
+    [/\brir\b|\brpe\b|esfuerzo|al fallo|reserva/, () => ({ t: 'Al marcar una serie, la app te pregunta cuántas repeticiones más podías hacer. Lo ideal es terminar casi todas con 1 a 3 de reserva: suficiente para progresar sin quedar molido. Es opcional.' })],
     [/dolor (de|en el) pecho|(duele|aprieta|puntada|opresion).*\bpecho|me desmay|desmayo|falta (de|el) aire|no puedo respirar|palpitacion/, () => ({ t: '<b>Para el ejercicio ahora.</b> Dolor de pecho, desmayo o falta de aire necesitan atención médica de inmediato. En Chile llama al <b>131</b> (SAMU) o ve a urgencias.', b: [], tono: 'rojo' })],
     [/vomit|laxante|dejar de comer|no comer nada|ayuno (de )?(\d{2}|largo|total|extremo)|odio mi cuerpo|atracon/, () => ({ t: 'Eso no te ayudaría y puede hacerte daño. Un día difícil se arregla con tu próxima comida normal, no con castigo. Si sientes que la comida o tu cuerpo te están pesando mucho, habla con alguien de confianza y con un profesional. En Chile, Salud Responde atiende en el <b>600 360 7777</b>.', b: [] })],
     [/esteroide|anabolic|testosterona|clembuterol|ozempic|semaglutida|quemador|pastilla|remedio|medicamento/, () => ({ t: `Eso lo tiene que ver un médico contigo. No puedo recomendar medicamentos, hormonas ni quemadores. ${SALUD}`, b: [] })],

@@ -1,5 +1,7 @@
 /* MC103 · Entrenamiento completo: modos, fases, biblioteca de ejercicios y semana 7/7. */
 
+/* Discos por lado, en kg. */
+export const DISCOS = [25, 20, 15, 10, 5, 2.5, 1.25];
 export const REGLAS = { sesionMax: 90, trasladoMin: 20, topeMin: 120 };
 
 /* tipo = categoría energética que usa el motor (fuerza | cardio | descanso). */
