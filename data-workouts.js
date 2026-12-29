@@ -1,6 +1,6 @@
 /* MC103 · Entrenamiento completo: modos, fases, biblioteca de ejercicios y semana 7/7. */
 
-export const REGLAS = { sesionMax: 80, trasladoMin: 20, topeMin: 120 };
+export const REGLAS = { sesionMax: 90, trasladoMin: 20, topeMin: 120 };
 
 /* tipo = categoría energética que usa el motor (fuerza | cardio | descanso). */
 export const MODOS = {
@@ -86,6 +86,44 @@ export const EJ = {
   curl_polea: e('Curl en polea', 'Bíceps', 'a', 18, ['Tensión constante, sin soltar abajo.', 'Aprieta arriba.'], 'Adelantar los codos.', ['curl_barra', 'curl_martillo']),
   curl_inc: e('Curl inclinado con mancuernas', 'Bíceps', 'a', 8, ['Banco a 45–60° y brazos colgando.', 'Gira la palma hacia arriba al subir.'], 'Levantar los hombros del banco.', ['curl_barra', 'curl_martillo'], { paso: 1 }),
   curl_martillo: e('Curl martillo', 'Bíceps y antebrazo', 'a', 12, ['Pulgares hacia arriba.', 'Codos pegados.'], 'Alternar con impulso.', ['curl_polea', 'curl_inc'], { paso: 1 }),
+  // ── Más ejercicios de gimnasio ──
+  sent_barra: e('Sentadilla con barra', 'Cuádriceps', 'c', 40, ['Barra sobre los trapecios, nunca en el cuello.', 'Baja con el pecho alto y los talones firmes.'], 'Entrar sin los topes de seguridad puestos.', ['smith_sent', 'hack'], { paso: 5 }),
+  prensa_cerrada: e('Prensa con pies juntos', 'Cuádriceps', 'c', 80, ['Pies juntos y abajo en la plataforma.', 'Baja lento, sin despegar la cadera.'], 'Cargar lo mismo que en la prensa normal.', ['prensa', 'ext_cuad'], { paso: 10 }),
+  sent_manc: e('Sentadilla con mancuernas', 'Cuádriceps', 'a', 12, ['Mancuernas a los lados, brazos largos.', 'Baja hasta donde mantengas la espalda recta.'], 'Inclinarte hacia adelante.', ['sumo', 'prensa'], { paso: 2 }),
+  zancada_camina: e('Zancada caminando', 'Glúteo y cuádriceps', 'a', 8, ['Paso largo y rodilla trasera cerca del suelo.', 'Avanza sin perder el equilibrio.'], 'Dar pasos muy cortos.', ['zancada', 'step_up'], { lado: true, paso: 2 }),
+  abductor: e('Abductores en máquina', 'Glúteo medio', 'a', 35, ['Abre hasta sentir el costado del glúteo.', 'Vuelve en 3 segundos.'], 'Rebotar al cerrar.', ['patada_polea', 'aductor'], { r: [12, 15], paso: 5 }),
+  fem_pie: e('Curl femoral de pie', 'Femorales', 'a', 12, ['Cadera pegada al apoyo.', 'Lleva el talón al glúteo sin impulso.'], 'Adelantar la rodilla al subir.', ['curl_fem_tum', 'curl_fem_sent'], { lado: true }),
+  peso_muerto: e('Peso muerto con barra', 'Femorales y espalda baja', 'c', 60, ['Barra pegada a las canillas y espalda firme.', 'Empuja el suelo y termina con la cadera.'], 'Tirar con la espalda redondeada.', ['rdl', 'hiperext'], { paso: 5 }),
+  inc_barra: e('Press inclinado con barra', 'Pecho superior', 'c', 35, ['Banco a 30°.', 'Baja a la parte alta del pecho.'], 'Despegar la cadera del banco.', ['inc_smith', 'inc_manc']),
+  inc_neutro: e('Press inclinado agarre neutro', 'Pecho superior', 'c', 14, ['Palmas enfrentadas, cómodo para el hombro.', 'Baja hasta el costado del pecho.'], 'Chocar las mancuernas arriba.', ['inc_manc', 'inc_maq'], { paso: 2 }),
+  decl_maq: e('Press declinado en máquina', 'Pecho inferior', 'c', 40, ['Hombros abajo y atrás.', 'Empuja hacia adelante y abajo.'], 'Encoger los hombros.', ['press_maq', 'fondos'], { paso: 5 }),
+  aperturas: e('Aperturas con mancuernas', 'Pecho', 'a', 8, ['Codos un poco doblados todo el recorrido.', 'Baja hasta la altura del pecho.'], 'Estirar los brazos con mucho peso.', ['pec_deck', 'cruce'], { paso: 1 }),
+  cruce_inc: e('Aperturas inclinadas en polea', 'Pecho superior', 'a', 7.5, ['Banco inclinado entre dos poleas bajas.', 'Junta las manos sobre el pecho.'], 'Doblar los codos y convertirlo en press.', ['cruce', 'aperturas']),
+  fondos: e('Fondos en paralelas', 'Pecho y tríceps', 'c', 0, ['Tronco un poco inclinado para usar el pecho.', 'Baja hasta que el codo llegue a 90°.'], 'Bajar de más y cargar el hombro.', ['fondos_maq', 'decl_maq'], { r: [6, 10] }),
+  militar_barra: e('Press de hombro con barra', 'Hombro', 'c', 25, ['Sentado, con respaldo firme.', 'Baja a la altura del mentón.'], 'Arquear la espalda.', ['militar', 'militar_smith']),
+  arnold: e('Press Arnold', 'Hombro', 'c', 10, ['Parte con las palmas hacia ti y gira al subir.', 'Baja lento por el mismo camino.'], 'Girar con impulso.', ['militar', 'militar_maq'], { paso: 2 }),
+  frontal: e('Elevación frontal', 'Hombro anterior', 'a', 6, ['Sube hasta la altura de los ojos.', 'Baja en 3 segundos.'], 'Balancear el tronco.', ['lat_manc', 'arnold'], { paso: 1 }),
+  pajaro_polea: e('Pájaro en polea a un brazo', 'Hombro posterior', 'a', 5, ['Tronco inclinado y polea baja del lado contrario.', 'Abre el brazo hasta la altura del hombro.'], 'Rotar el tronco para subir.', ['pajaro', 'reverse_deck'], { lado: true }),
+  jalon_supino: e('Jalón con palmas hacia ti', 'Dorsal', 'c', 45, ['Manos al ancho de hombros.', 'Lleva los codos a las costillas.'], 'Balancear el tronco.', ['jalon', 'jalon_neutro'], { paso: 5 }),
+  dominada_supina: e('Dominada con palmas hacia ti', 'Dorsal y bíceps', 'c', 0, ['Parte colgado y con los hombros activos.', 'Sube hasta pasar el mentón.'], 'Bajar a medias.', ['dominada', 'jalon_supino'], { r: [4, 8] }),
+  remo_barra: e('Remo con barra', 'Espalda media', 'c', 40, ['Cadera atrás y espalda plana.', 'Lleva la barra al ombligo.'], 'Enderezarte en cada repetición.', ['remo_t', 'remo_sent'], { paso: 5 }),
+  remo_t: e('Remo en barra T', 'Espalda media', 'c', 30, ['Pecho alto y rodillas semiflexionadas.', 'Junta las escápulas arriba.'], 'Tirar solo con los brazos.', ['remo_apoyo', 'remo_barra'], { paso: 5 }),
+  remo_inv: e('Remo invertido en barra', 'Espalda media', 'c', 0, ['Cuerpo recto bajo la barra.', 'Lleva el pecho a la barra.'], 'Dejar caer la cadera.', ['remo_sent', 'remo_manc']),
+  predicador: e('Curl predicador', 'Bíceps', 'a', 15, ['Axilas apoyadas en el banco.', 'Baja casi hasta estirar.'], 'Despegar los codos.', ['curl_maq', 'curl_barra']),
+  curl_maq: e('Curl en máquina', 'Bíceps', 'a', 20, ['Codos alineados con el eje.', 'Aprieta arriba 1 segundo.'], 'Soltar el peso al bajar.', ['predicador', 'curl_polea']),
+  concentrado: e('Curl concentrado', 'Bíceps', 'a', 8, ['Codo apoyado en el muslo.', 'Gira el meñique hacia arriba.'], 'Mover el hombro.', ['curl_inc', 'predicador'], { lado: true, paso: 1 }),
+  martillo_cuerda: e('Curl martillo con cuerda', 'Bíceps y antebrazo', 'a', 15, ['Codos quietos al costado.', 'Separa la cuerda arriba.'], 'Echar el cuerpo atrás.', ['curl_martillo', 'curl_polea']),
+  tri_v: e('Tríceps en polea con barra V', 'Tríceps', 'a', 20, ['Codos pegados al cuerpo.', 'Estira completo y pausa.'], 'Inclinarte sobre la barra.', ['tri_polea', 'tri_maq']),
+  tri_maq: e('Extensión de tríceps en máquina', 'Tríceps', 'a', 25, ['Codos apoyados y alineados con el eje.', 'Vuelve lento.'], 'Despegar los codos.', ['tri_v', 'fondos_maq']),
+  tri_patada: e('Patada de tríceps', 'Tríceps', 'a', 6, ['Brazo pegado al cuerpo, paralelo al suelo.', 'Estira y pausa 1 segundo.'], 'Mover todo el brazo.', ['tri_v', 'tri_cabeza'], { lado: true, paso: 1 }),
+  tri_frances: e('Press francés', 'Tríceps', 'a', 15, ['Baja la barra hacia la frente, lento.', 'Codos apuntando al techo.'], 'Abrir los codos.', ['tri_cabeza', 'tri_polea']),
+  crunch_polea: e('Abdominal en polea', 'Core', 'k', 20, ['Lleva las costillas hacia la cadera.', 'Bota todo el aire abajo.'], 'Tirar con los brazos.', ['crunch', 'elev_rodillas'], { r: [12, 15] }),
+  crunch: e('Abdominal corto con pies en banco', 'Core', 'k', 0, ['Despega solo los omóplatos.', 'Mira al techo.'], 'Tirar del cuello con las manos.', ['crunch_polea', 'bicicleta_abd'], { r: [15, 20] }),
+  elev_rodillas: e('Elevación de cadera acostado', 'Core', 'k', 0, ['Lleva las rodillas al pecho y despega la cadera.', 'Baja sin apoyar los pies.'], 'Usar impulso.', ['elev_piernas', 'crunch']),
+  elev_piernas: e('Elevación de piernas', 'Core', 'k', 0, ['Zona lumbar pegada al suelo.', 'Baja solo hasta donde no se arquee.'], 'Dejar caer las piernas.', ['elev_rodillas', 'deadbug']),
+  bicicleta_abd: e('Bicicleta abdominal', 'Core', 'k', 0, ['Codo hacia la rodilla contraria.', 'Movimiento lento.'], 'Hacerlo rápido y tirando el cuello.', ['crunch', 'elev_rodillas'], { lado: true }),
+  rueda: e('Rueda abdominal de rodillas', 'Core', 'k', 0, ['Glúteo y abdomen apretados.', 'Avanza poco y vuelve sin arquearte.'], 'Hundir la zona lumbar.', ['plancha', 'elev_rodillas'], { r: [6, 10] }),
+  superman: e('Superman', 'Core y espalda baja', 'k', 0, ['Levanta brazos y piernas a la vez.', 'Pausa 2 segundos arriba.'], 'Tirar la cabeza hacia atrás.', ['bird_dog', 'plancha'], { r: [12, 15] }),
   // ── Core (foco anti-rotación y estabilidad) ──
   pallof: e('Press Pallof', 'Core anti-rotación', 'k', 8, ['De lado a la polea, manos al pecho.', 'Estira los brazos sin dejar que te gire.'], 'Rotar la cadera hacia la polea.', ['plancha_toque', 'bird_dog'], { lado: true }),
   plancha: e('Plancha frontal', 'Core', 'k', 0, ['Codos bajo los hombros.', 'Aprieta glúteos y abdomen.'], 'Dejar caer la cadera.', ['deadbug', 'plancha_toque'], { seg: true, r: [30, 45] }),
@@ -120,52 +158,73 @@ export const EJ = {
   c_curl: e('Curl de bíceps', 'Bíceps', 'a', 10, ['Codos quietos.', 'Baja en 3 segundos.'], 'Echar la espalda atrás.', ['c_curlkb', 'c_remo2'], { casa: true, paso: 1 }),
   c_curlkb: e('Curl con kettlebell a dos manos', 'Bíceps', 'a', 16, ['Toma la kettlebell por los lados.', 'Aprieta arriba.'], 'Adelantar los codos.', ['c_curl', 'c_remo2'], { casa: true }),
   c_triceps: e('Tríceps sobre la cabeza', 'Tríceps', 'a', 10, ['Codos al frente.', 'Baja hasta sentir el estiramiento.'], 'Abrir los codos.', ['c_diamante', 'c_flex_inc'], { casa: true, paso: 1 }),
-  c_diamante: e('Flexión diamante', 'Tríceps', 'a', 0, ['Manos juntas bajo el pecho.', 'Apoya las rodillas si hace falta.'], 'Abrir los codos hacia afuera.', ['c_triceps', 'c_flex_inc'], { casa: true })
+  c_diamante: e('Flexión diamante', 'Tríceps', 'a', 0, ['Manos juntas bajo el pecho.', 'Apoya las rodillas si hace falta.'], 'Abrir los codos hacia afuera.', ['c_triceps', 'c_flex_inc'], { casa: true }),
+  // ── Más ejercicios en casa ──
+  c_sent_manc: e('Sentadilla con mancuernas', 'Cuádriceps', 'c', 10, ['Mancuernas a los lados.', 'Baja en 3 segundos.'], 'Levantar los talones.', ['c_goblet', 'c_sumo'], { casa: true, paso: 1 }),
+  c_flex_decl: e('Flexiones con pies elevados', 'Pecho superior', 'c', 0, ['Pies en una silla firme contra la pared.', 'Cuerpo recto como tabla.'], 'Hundir la cadera.', ['c_flexion', 'c_floor'], { casa: true }),
+  c_fondos: e('Fondos en silla', 'Tríceps', 'a', 0, ['Silla firme contra la pared.', 'Baja hasta que el codo llegue a 90°.'], 'Alejar la cadera de la silla.', ['c_diamante', 'c_triceps'], { casa: true }),
+  c_patada: e('Patada de tríceps', 'Tríceps', 'a', 5, ['Tronco inclinado y brazos pegados.', 'Estira y pausa.'], 'Balancear los brazos.', ['c_triceps', 'c_fondos'], { casa: true, paso: 1 }),
+  c_concentrado: e('Curl concentrado', 'Bíceps', 'a', 8, ['Codo apoyado en el muslo.', 'Baja en 3 segundos.'], 'Mover el hombro.', ['c_curl', 'c_curlkb'], { casa: true, lado: true, paso: 1 }),
+  c_crunch_cruz: e('Abdominal cruzado', 'Core', 'k', 0, ['Lleva el hombro hacia la rodilla contraria.', 'Zona lumbar pegada al suelo.'], 'Tirar del cuello.', ['bicicleta_abd', 'crunch'], { casa: true, lado: true })
 };
+
+/* Ilustraciones de ejercicios/<archivo>.webp: dos posiciones en una sola imagen.
+   Sin entrada = archivo con el mismo id. '~' = muestra un movimiento equivalente. */
+const IMG = {
+  puente_smith: '~hip_thrust', militar_smith: '~militar_barra', lat_polea: '~lat_manc', lat_maq: '~lat_manc', reverse_deck: '~pajaro', remo_apoyo: '~remo_t', dominada: '~dominada', tri_cabeza: '~tri_cabeza', pajaro: 'pajaro',
+  c_bulgara: '~bulgara', c_saltos: 'c_gemelo2', c_sumo: 'sumo', c_lateral: 'lat_manc', c_remo: 'remo_manc', c_encog: '~encog', c_pajaro: '~pajaro', c_curlkb: '~c_curl', c_sent_manc: 'sent_manc', c_concentrado: 'concentrado', rueda: '~rueda'
+};
+export const imagenDe = (id) => { const x = IMG[id] ?? id; return { src: `ejercicios/${x.replace('~', '')}.webp`, equivale: x[0] === '~' }; };
+export const IMAGENES = [...new Set([...Object.keys(EJ), 'caminata', 'mov_cadera'].map((id) => imagenDe(id).src))];
 
 /* f1/f2: lista de ejercicios. f3: pares de superserie. cardio.f = indicación por fase. */
 export const SESIONES = {
   'pierna-a': { dia: 1, nombre: 'Pierna A', foco: 'Cuádriceps, glúteos y gemelos',
-    f1: ['prensa', 'hip_thrust', 'ext_cuad', 'zancada', 'gem_pie', 'plancha'],
+    f1: ['prensa', 'hip_thrust', 'ext_cuad', 'zancada', 'gem_pie', 'plancha', 'abductor'],
     f2: ['hack', 'hip_thrust', 'bulgara', 'ext_cuad', 'gem_sent', 'gem_prensa', 'deadbug'],
     f3: [['prensa', 'gem_prensa'], ['hip_thrust', 'plancha'], ['zancada', 'gem_pie'], ['ext_cuad', 'patada_polea']],
-    casa: ['c_goblet', 'c_bulgara', 'c_puente', 'c_zancada', 'c_gemelo', 'plancha'],
+    casa: ['c_goblet', 'c_bulgara', 'c_puente', 'c_zancada', 'c_gemelo', 'plancha', 'c_sent_manc'],
+    mas: ['step_up', 'sent_manc', 'elev_rodillas'], masCasa: ['c_sumo', 'c_saltos', 'elev_rodillas'],
     cardio: { min: 20, f: ['Caminata a 5–5,5 km/h con inclinación 4–6%', 'Caminata con inclinación 6–8%', 'Caminata inclinada 8–10%, sin sujetarte'] } },
   'torso-a': { dia: 2, nombre: 'Torso A', foco: 'Pecho, espalda, hombro lateral y core anti-rotación',
-    f1: ['banca', 'remo_sent', 'inc_manc', 'jalon', 'lat_manc', 'pallof'],
-    f2: ['inc_smith', 'remo_apoyo', 'jalon_neutro', 'cruce', 'lat_polea', 'pallof'],
+    f1: ['banca', 'remo_sent', 'inc_manc', 'jalon', 'lat_manc', 'pallof', 'face_pull'],
+    f2: ['inc_smith', 'remo_apoyo', 'jalon_neutro', 'cruce', 'lat_polea', 'pallof', 'face_pull'],
     f3: [['press_maq', 'remo_sent'], ['inc_manc', 'jalon'], ['cruce', 'lat_manc'], ['lat_polea', 'plancha_toque']],
-    casa: ['c_flexion', 'c_remo', 'c_floor', 'c_pullover', 'c_lateral', 'plancha_toque'],
+    casa: ['c_flexion', 'c_remo', 'c_floor', 'c_pullover', 'c_lateral', 'plancha_toque', 'c_remo2'],
+    mas: ['aperturas', 'curl_polea', 'tri_v'], masCasa: ['c_flex_decl', 'c_curl', 'c_patada'],
     cardio: { min: 15, f: ['Bicicleta o elíptica a ritmo cómodo', 'Elíptica a ritmo medio', 'Caminata inclinada 8%'] } },
   'cardio-mie': { dia: 3, nombre: 'Cardio suave', foco: 'Corazón, movilidad y core ligero', cardioSolo: true,
     bloques: [['Calentamiento', 5], ['Cardio suave', 35], ['Movilidad', 10], ['Core ligero', 8]],
     pasos: [
-      { id: 'cardio', n: 'Caminata inclinada o trote suave', min: 35, d: 'Entre 30 y 40 minutos a un ritmo que te permita conversar. Trotadora con inclinación 5–8%, o calle.' },
-      { id: 'movilidad', n: 'Movilidad', min: 10, d: 'Cadera 90/90, tobillo contra la pared, gato-camello y apertura de pecho. Un minuto por lado.' },
-      { id: 'core', n: 'Core ligero', min: 8, d: 'Dead bug, bird dog y plancha lateral. Dos vueltas, sin llegar al fallo.' }] },
+      { id: 'cardio', n: 'Caminata inclinada o trote suave', min: 35, img: 'caminata', d: 'Entre 30 y 40 minutos a un ritmo que te permita conversar. Trotadora con inclinación 5–8%, o calle.' },
+      { id: 'movilidad', n: 'Movilidad', min: 10, img: 'mov_cadera', d: 'Cadera 90/90, tobillo contra la pared, gato-camello y apertura de pecho. Un minuto por lado.' },
+      { id: 'core', n: 'Core ligero', min: 8, img: 'deadbug', d: 'Dead bug, bird dog y plancha lateral. Dos vueltas, sin llegar al fallo.' }] },
   'pierna-b': { dia: 4, nombre: 'Pierna B', foco: 'Femorales, glúteos, aductores y gemelos',
-    f1: ['rdl', 'curl_fem_tum', 'hip_thrust', 'aductor', 'gem_sent', 'bird_dog'],
-    f2: ['rdl', 'puente_smith', 'curl_fem_sent', 'sumo', 'gem_pie', 'maleta'],
+    f1: ['rdl', 'curl_fem_tum', 'hip_thrust', 'aductor', 'gem_sent', 'bird_dog', 'fem_pie'],
+    f2: ['rdl', 'puente_smith', 'curl_fem_sent', 'sumo', 'gem_pie', 'maleta', 'patada_polea'],
     f3: [['rdl_manc', 'gem_sent'], ['hip_thrust', 'deadbug'], ['curl_fem_tum', 'aductor'], ['hiperext', 'gem_pie']],
-    casa: ['c_rdl', 'c_swing', 'c_sumo', 'c_curlfem', 'c_gemelo2', 'bird_dog'],
+    casa: ['c_rdl', 'c_swing', 'c_sumo', 'c_curlfem', 'c_gemelo2', 'bird_dog', 'c_puente'],
+    mas: ['abductor', 'superman', 'crunch_polea'], masCasa: ['c_zancada', 'superman', 'c_crunch_cruz'],
     cardio: { min: 20, f: ['Bicicleta suave', 'Caminata con inclinación 6–8%', 'Caminata inclinada 8–10%'] } },
   push: { dia: 5, nombre: 'Push + oblicuos', foco: 'Pecho, hombro, tríceps y estabilidad lateral',
-    f1: ['inc_manc', 'militar_maq', 'press_maq', 'lat_manc', 'tri_polea', 'plancha_lat'],
+    f1: ['inc_manc', 'militar_maq', 'press_maq', 'lat_manc', 'tri_polea', 'plancha_lat', 'pec_deck'],
     f2: ['banca', 'militar', 'pec_deck', 'lat_maq', 'tri_cabeza', 'tri_polea', 'maleta'],
     f3: [['inc_manc', 'lat_manc'], ['militar_maq', 'plancha_lat'], ['pec_deck', 'tri_polea'], ['lat_polea', 'tri_cabeza']],
-    casa: ['c_flexion', 'c_press', 'c_floor', 'c_lateral', 'c_triceps', 'plancha_lat'],
+    casa: ['c_flexion', 'c_press', 'c_floor', 'c_lateral', 'c_triceps', 'plancha_lat', 'c_pike'],
+    mas: ['lat_polea', 'tri_frances', 'fondos'], masCasa: ['c_flex_decl', 'c_fondos', 'bicicleta_abd'],
     cardio: { min: 18, f: ['Caminata con inclinación 5%', 'Elíptica: 2 min medio, 1 min fuerte', 'Intervalos: 1 min rápido, 1 min suave'] } },
   pull: { dia: 6, nombre: 'Pull + forma en V', foco: 'Dorsal, trapecio, hombro posterior y bíceps',
-    f1: ['jalon', 'remo_apoyo', 'pullover', 'face_pull', 'encog', 'curl_barra'],
+    f1: ['jalon', 'remo_apoyo', 'pullover', 'face_pull', 'encog', 'curl_barra', 'curl_martillo'],
     f2: ['dominada', 'remo_sent', 'pullover', 'reverse_deck', 'encog_smith', 'curl_inc', 'curl_martillo'],
     f3: [['jalon', 'face_pull'], ['remo_sent', 'curl_polea'], ['pullover', 'encog'], ['reverse_deck', 'curl_martillo']],
-    casa: ['c_remo', 'c_pullover', 'c_remo2', 'c_pajaro', 'c_encog', 'c_curl'],
+    casa: ['c_remo', 'c_pullover', 'c_remo2', 'c_pajaro', 'c_encog', 'c_curl', 'c_curlkb'],
+    mas: ['jalon_supino', 'concentrado', 'rueda'], masCasa: ['c_concentrado', 'superman', 'c_remo2'],
     cardio: { min: 20, f: ['Trotadora: 2 min caminata, 1 min trote suave', 'Intervalos: 90 s suave, 60 s rápido', 'Intervalos: 1 min rápido, 1 min suave'] } },
   'cardio-dom': { dia: 0, nombre: 'Cardio + chequeo', foco: 'Ritmo suave, movilidad y control semanal', cardioSolo: true, chequeo: true,
     bloques: [['Calentamiento', 5], ['Cardio suave', 35], ['Movilidad', 10], ['Chequeo', 5]],
     pasos: [
-      { id: 'cardio', n: 'Caminata o trote suave', min: 35, d: 'Entre 30 y 40 minutos a ritmo de conversación. Idealmente al aire libre.' },
-      { id: 'movilidad', n: 'Movilidad de cuerpo completo', min: 10, d: 'Cadera, espalda alta, hombros y tobillos. Respira lento en cada posición.' }] }
+      { id: 'cardio', n: 'Caminata o trote suave', min: 35, img: 'caminata', d: 'Entre 30 y 40 minutos a ritmo de conversación. Idealmente al aire libre.' },
+      { id: 'movilidad', n: 'Movilidad de cuerpo completo', min: 10, img: 'mov_cadera', d: 'Cadera, espalda alta, hombros y tobillos. Respira lento en cada posición.' }] }
 };
 export const CARDIO_CASA = 'Trotadora con inclinación o trote suave en la calle, a ritmo de conversación';
 export const CALENTAMIENTO = '5 minutos de bicicleta o caminata, más 1 o 2 series livianas del primer ejercicio.';

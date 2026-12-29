@@ -80,7 +80,8 @@ export const porDefecto = () => ({
   rutinas: {
     semana: [...SEMANA_BASE],
     registros: {},                            // { fecha: { ejercicio: { tope, s: [{ kg, reps, ok }] } } }
-    pesos: {}, cambios: {}                    // peso inicial por ejercicio; { fecha: { original: reemplazo } }
+    pesos: {}, cambios: {},                   // peso inicial por ejercicio; { fecha: { original: reemplazo } }
+    sumados: {}                               // { fecha: [ejercicio] } agregados por gusto ese día
   }
 });
 
@@ -169,6 +170,9 @@ export function sanear(crudo) {
   for (const [id, kg] of Object.entries(esObj(rut.pesos) ? rut.pesos : {})) if (Object.hasOwn(EJ, id) && numONulo(kg) !== null) e.rutinas.pesos[id] = kg;
   for (const [f, d] of Object.entries(esObj(rut.cambios) ? rut.cambios : {})) {
     if (esFecha(f) && esObj(d)) e.rutinas.cambios[f] = Object.fromEntries(Object.entries(d).filter(([x, y]) => Object.hasOwn(EJ, x) && Object.hasOwn(EJ, y)));
+  }
+  for (const [f, l] of Object.entries(esObj(rut.sumados) ? rut.sumados : {})) {
+    if (esFecha(f) && Array.isArray(l)) e.rutinas.sumados[f] = [...new Set(l.filter((x) => typeof x === 'string' && Object.hasOwn(EJ, x)))];
   }
   return e;
 }
@@ -352,16 +356,17 @@ export function sesionDe(est, f, modo = modoDe(est, f)) {
   for (let i = 1; i < 7; i++) { const x = deDia((n + i) % 7); if (FUERZA.includes(x)) return x; }
   return FUERZA[0];
 }
+/* Series, repeticiones y descanso sugeridos para un ejercicio en una fase. */
+export function esquemaEj(id, fase, casa = !!EJ[id].casa, par = null, series = undefined, desc = undefined) {
+  const x = EJ[id], base = FASES[fase - 1], b = x.t === 'c' ? base.c : base.a;
+  const reps = x.r ?? (x.t === 'k' ? [10, 12] : casa && fase === 2 ? [12, 15] : casa && fase === 3 ? [15, 20] : b.reps);
+  return { id, par, series: series ?? (x.t === 'k' ? 3 : b.series), reps, desc: desc ?? (x.t === 'k' ? 45 : b.desc) };
+}
 /* Lista plana de ejercicios con su esquema: [{ id, par, series, reps, desc }]. */
 export function ejerciciosDe(idSesion, fase, casa = false) {
   const s = SESIONES[idSesion];
   if (s.cardioSolo) return [];
-  const base = FASES[fase - 1];
-  const una = (id, par, series, desc) => {
-    const x = EJ[id], b = x.t === 'c' ? base.c : base.a;
-    const reps = x.r ?? (x.t === 'k' ? [10, 12] : casa && fase === 2 ? [12, 15] : casa && fase === 3 ? [15, 20] : b.reps);
-    return { id, par, series: series ?? (x.t === 'k' ? 3 : b.series), reps, desc: desc ?? (x.t === 'k' ? 45 : b.desc) };
-  };
+  const base = FASES[fase - 1], una = (id, par, series, desc) => esquemaEj(id, fase, casa, par, series, desc);
   if (casa || fase < 3) return s[casa ? 'casa' : `f${fase}`].map((id) => una(id, null));
   return s.f3.flatMap((p, i) => {
     const rondas = EJ[p[0]].t === 'c' ? 4 : 3, L = 'ABCDEF'[i];
@@ -405,10 +410,12 @@ export function cumplimiento(est, f) {
 /* ───────────── 9. Hábitos, checklist y racha ───────────── */
 export const MOMENTOS = [['manana', 'Mañana', '🌅'], ['tarde', 'Tarde', '☀️'], ['noche', 'Noche', '🌙']];
 export const ANIMO = [['energia', 'Energía', ['Baja', 'Media', 'Alta']], ['hambre', 'Hambre', ['Poca', 'Normal', 'Mucha']], ['animo', 'Ánimo', ['Bajo', 'Bien', 'Genial']]];
-/* auto = se cumple solo con lo que registras; opcional = no baja tu porcentaje. */
+/* auto = se cumple solo con lo que registras; opcional = no baja tu porcentaje;
+   alta = día desde el que cuenta, para no bajar el avance de los días anteriores. */
 export const HABITOS = [
   { id: 'peso', m: 'manana', nombre: 'Pesarse en ayunas', auto: true },
   { id: 'agua1', m: 'manana', nombre: 'Primera botella de agua', auto: true },
+  { id: 'creatina', m: 'manana', nombre: 'Creatina diaria', sub: '3 a 5 g con agua, a la hora que te acomode', alta: '2026-12-29' },
   { id: 'mcd', m: 'manana', nombre: "Decidir si hoy toca break McDonald's" },
   { id: 'rutina', m: 'manana', nombre: 'Revisar la rutina del día' },
   { id: 'almuerzo', m: 'tarde', nombre: 'Almuerzo registrado', auto: true },
@@ -423,6 +430,11 @@ export const HABITOS = [
   { id: 'sueno', m: 'noche', nombre: 'Dormir 7–8 horas', auto: true },
   { id: 'bolso', m: 'noche', nombre: 'Botella y bolso listos para mañana' }
 ];
+/* Los hábitos de la app más los propios. Si alguien ya creó el suyo de creatina, no se duplica. */
+export function habitosDe(k) {
+  const mia = k.habitos.propios.some((h) => /creatina/i.test(h.nombre));
+  return [...HABITOS.filter((h) => h.id !== 'creatina' || !mia), ...k.habitos.propios];
+}
 export function checklist(est, f) {
   const l = est.logs[f] ?? {}, k = est.config, { x } = cumplimiento(est, f), dia = est.comidas.dias[f] ?? {}, ml = (l.agua ?? 0) * k.vasoMl, t = totales(itemsDia(est, f));
   const litros = (n) => `${fmt(n / 1000, n % 100 ? 2 : 1)} L`, kcalDe = (id) => (dia[id]?.length ? `${fmt(totales(dia[id]).kcal)} kcal` : 'Sin registro');
@@ -437,9 +449,9 @@ export function checklist(est, f) {
     kcal: [x[0].ok, x[0].hay && !x[0].exceso, `${fmt(t.kcal)} de ${fmt(metasDia(est, f).kcal)} kcal`],
     sueno: [x[4].ok, x[4].hay, l.sueno ? `${fmt(l.sueno, l.sueno % 1 ? 1 : 0)} h registradas` : 'La noche anterior']
   };
-  const { ocultos, propios } = k.habitos;
-  const lista = [...HABITOS, ...propios.filter((h) => h.desde <= f)].filter((h) => !ocultos.includes(h.id)).map((h) => {
-    const [ok, curso, sub] = h.auto ? auto[h.id] : [!!l.habitos?.[h.id], false, h.opcional ? 'Opcional, no baja tu porcentaje' : ''];
+  const { ocultos } = k.habitos;
+  const lista = habitosDe(k).filter((h) => (h.desde ?? h.alta ?? f) <= f && !ocultos.includes(h.id)).map((h) => {
+    const [ok, curso, sub] = h.auto ? auto[h.id] : [!!l.habitos?.[h.id], false, h.opcional ? 'Opcional, no baja tu porcentaje' : h.sub ?? ''];
     return { ...h, ok, curso, sub };
   });
   const base = lista.filter((h) => !h.opcional), n = base.filter((h) => h.ok).length;
@@ -467,7 +479,7 @@ export function movimiento(est, f) {
   return { pct: Math.min(1, hechas / plan) * 0.8 + (cardio ? 0.2 : 0), txt: `${hechas}/${plan} series`, hechas, plan, cardio, hecho };
 }
 export const SECTORES = [['Pierna', /cuádriceps|glúteo|femoral|gemelo|aductor/i], ['Espalda', /dorsal|espalda|trapecio/i], ['Pecho', /pecho/i], ['Hombros', /hombro/i], ['Brazos', /bíceps|tríceps/i], ['Core', /core|oblicuo/i]];
-const sector = (id) => SECTORES.find(([, re]) => re.test(EJ[id].m))[0];
+export const sector = (id) => SECTORES.find(([, re]) => re.test(EJ[id].m))[0];
 /* Series registradas y planificadas por sector en la semana que parte en `lunes`. */
 export function volumen(est, lunes) {
   const v = Object.fromEntries(SECTORES.map(([n]) => [n, { n, hechas: 0, plan: 0 }]));

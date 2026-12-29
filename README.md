@@ -6,7 +6,7 @@ HTML, CSS y JavaScript puro: sin frameworks, npm ni compilación.
 ## Publicar
 
 Settings → Pages → *Deploy from a branch* → rama `main`, carpeta `/ (root)`.
-En cada publicación sube el número de `CACHE` en `sw.js` (`mc103-v4` → `mc103-v5`); si no, los teléfonos siguen usando la versión guardada.
+En cada publicación sube el número de `CACHE` en `sw.js` (`mc103-v5` → `mc103-v6`); si no, los teléfonos siguen usando la versión guardada.
 
 ## Probar en local
 
@@ -28,6 +28,9 @@ Los valores iniciales de `app.js` (peso, medidas, fechas) sí son parte del cód
 - `esquemas.js`: esferas, gráfico y piezas visuales.
 - `extras.js`: fotos privadas, plan rápido, ajuste suave, actividad extra, tendencia, medallas y lista de compras.
 - `app.js`: vistas, acciones y buscador.
+- `asistente.js`: asistente por reglas; responde con los datos del teléfono, sin internet.
 - `data-workouts.js` / `data-foods.js`: contenido.
+- `ejercicios/`: ilustraciones, dos posiciones por archivo. Si cambias una ya publicada, sube `IMAGENES` en `sw.js`.
 
 Datos de productos: [Open Food Facts](https://world.openfoodfacts.org), licencia ODbL.
+Ilustraciones: [Everkinetic](https://github.com/everkinetic/data), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.es); recortadas, unidas en pares y pasadas a WebP. Las figuras de línea simple (plancha, bird dog, swing y otras) son propias. Toda la carpeta `ejercicios/` se comparte con esa misma licencia.

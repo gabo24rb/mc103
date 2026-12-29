@@ -4,7 +4,7 @@ import { BASICOS, COMPRA, EJEMPLOS, PRODUCTOS, RAPIDAS, SECCIONES, SECCION_DE } 
 import { EJ, SESIONES } from './data-workouts.js';
 import {
   DIAS, EXTRAS, TENDENCIA, ajusteSuave, diaSemana, difDias, esFecha, esc, extraDia, fechaCorta, fechaLarga, fmt, fotosDB, guardarEstado, hoy, itemsDia, leerNum,
-  medallas, metasDia, modoDe, proteinaMeta, proximaFoto, sesionDe, sumarDias, tendencia, totales
+  medallas, metasDia, proteinaMeta, proximaFoto, sesionDe, sumarDias, tendencia, totales
 } from './motor.js';
 import { barra, chip, datos, esfera, pildoras } from './esquemas.js';
 
@@ -277,7 +277,7 @@ export function crearExtras(app) {
   const quitarExtra = (l, i) => { const [x] = l.extra.splice(i, 1); if (x.tipo === 'padel' && !l.extra.some((q) => q.tipo === 'padel') && l.habitos) delete l.habitos.padel; if (!l.extra.length) delete l.extra; };
 
   return {
-    accesos, avisoFoto, tarjetaRitmo, vigilar,
+    accesos, avisoFoto, salvadoras, tarjetaRitmo, vigilar,
     VISTAS: { 'progreso/fotos': vistaFotos, 'progreso/logros': vistaLogros, 'comida/compras': vistaCompras },
     ACCIONES: {
       pose(d) { ui.pose = d.id; render(); }, foto: (d) => pedirFoto(d.que === 'camara'),
