@@ -317,6 +317,28 @@ export function metasDia(est, f = hoy()) {
   return { ...m, extra, base: m.kcal, kcal: m.kcal + extra, tdee: m.tdee + extra };
 }
 
+/* ── Gasto real ──
+   Lo que comiste en promedio menos la energía que explica tu cambio de peso, en los últimos 28 días.
+   Se combina con la fórmula según cuánta certeza dan los pesajes: con pocos datos manda la fórmula y con más, tus registros.
+   No cuentan los días con muy poca comida anotada, porque suelen estar incompletos, ni la comida posterior al último pesaje. */
+export const GASTO = { dias: 14, pesajes: 6, comidas: 10, cobertura: 0.6 };
+export function gastoReal(est, f = hoy()) {
+  const ps = pesajes(est).filter((x) => x > sumarDias(f, -28) && x <= f), a = ps[0], z = ps.at(-1), dias = a ? difDias(a, z) : 0, minimo = est.config.piso * 0.6;
+  const lista = Array.from({ length: dias }, (_, i) => sumarDias(a, i)), com = lista.map((x) => totales(itemsDia(est, x)).kcal), buenas = com.filter((k) => k >= minimo), cortos = com.filter((k) => k > 0 && k < minimo).length;
+  const base = { listo: false, dias, pesajes: ps.length, comidas: buenas.length, cortos };
+  if (dias < GASTO.dias || ps.length < GASTO.pesajes || buenas.length < GASTO.comidas || buenas.length / dias < GASTO.cobertura) return base;
+  const come = buenas.reduce((s, k) => s + k, 0) / buenas.length, formula = lista.reduce((s, x) => s + metasDia(est, x).tdee, 0) / dias;
+  const pts = ps.map((x) => [difDias(a, x), est.logs[x].peso]), mx = pts.reduce((s, p) => s + p[0], 0) / pts.length, my = pts.reduce((s, p) => s + p[1], 0) / pts.length, sxx = pts.reduce((s, p) => s + (p[0] - mx) ** 2, 0);
+  const m = pts.reduce((s, p) => s + (p[0] - mx) * (p[1] - my), 0) / sxx, ruido = Math.max(0.5, Math.sqrt(pts.reduce((s, p) => s + (p[1] - my - m * (p[0] - mx)) ** 2, 0) / (pts.length - 2)));
+  const medido = come - m * KCAL_KG, vm = (ruido * KCAL_KG) ** 2 / sxx, vf = 400 ** 2, w = vf / (vf + vm);
+  return { ...base, listo: true, come, formula, medido, peso: w, kgSem: m * 7, gasto: medido * w + formula * (1 - w), margen: Math.max(100, Math.round(1.5 * Math.sqrt(vm * vf / (vm + vf)) / 50) * 50) };
+}
+/* Peso estimado en una fecha comiendo kcal al día; el gasto baja unas 14 kcal por kilo perdido. */
+export function pesoComiendo(peso, gasto, kcal, dias) {
+  for (let i = 0; i < dias; i++) { const d = (gasto - kcal) / KCAL_KG; peso -= d; gasto -= 14 * d; }
+  return peso;
+}
+
 /* g/semana requeridos y g/semana estimados con el piso, según la semana tipo. */
 export function ritmo(est, f = hoy()) {
   const dias = est.rutinas.semana.map((t) => metasPara(est, f, t));

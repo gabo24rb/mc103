@@ -3,7 +3,7 @@
 import { ALIMENTOS } from './data-foods.js';
 import { EJ, SESIONES } from './data-workouts.js';
 import {
-  tendenciaEn, record, records, serieTxt, DIAS, SECTORES, ajusteSuave, checklist, diaSemana, difDias, ejerciciosDe, opcionesDe, sesionElegida, esc, faseDe, fechaLarga, fmt, hoy, itemsDia, lunesDe, medidasActuales, metasDia, modoDe, movimiento,
+  GASTO, gastoReal, tendenciaEn, record, records, serieTxt, DIAS, SECTORES, ajusteSuave, checklist, diaSemana, difDias, ejerciciosDe, opcionesDe, sesionElegida, esc, faseDe, fechaLarga, fmt, hoy, itemsDia, lunesDe, medidasActuales, metasDia, modoDe, movimiento,
   pesajes, pesoMeta, pesoPromedio, proteinaMeta, racha, sector, sesionDe, sugerencia, sumarDias, tendencia, totales, volumen
 } from './motor.js';
 
@@ -112,6 +112,11 @@ export function crearAsistente(app) {
       if (id) return { t: `Todavía no tienes series hechas en <b>${EJ[id].n}</b>.`, b: [ver] };
       const h = l.flatMap((x) => x.hitos.map((y) => ({ ...y, id: x.id }))).sort((x, y) => y.f.localeCompare(x.f)).slice(0, 3);
       return { t: h.length ? `Tus últimos récords:${lista(h.map((x) => `${EJ[x.id].n}: ${num(serieTxt(x.id, x.serie))}`))}` : l.length ? 'Ya tienes tu punto de partida. Tu primer récord llega cuando subas kilos o repeticiones.' : 'Aún no hay series hechas. Márcalas con ✓ en tu rutina y aquí verás tus récords.', b: [ver] };
+    }],
+    [/\bgast[oa]|quem[oa]\b|metabolismo|mantener(me)?\b|mantencion/, () => {
+      const g = gastoReal(est()), n = (v) => num(fmt(Math.round(v / 50) * 50), ' kcal'), ver = [b('Ver mi gasto', 'ir', { tab: 'progreso', sub: 'peso' })];
+      return g.listo ? { t: `Según tus registros gastas cerca de ${n(g.gasto)} al día, con un margen de ±${fmt(g.margen)}. Comes ${num(fmt(g.come), ' kcal')} en promedio.`, b: ver }
+        : { t: `Todavía faltan datos para tu gasto real: necesito ${GASTO.dias} días entre pesajes, ${GASTO.pesajes} pesajes y ${GASTO.comidas} días o más con comida anotada. La fórmula lo estima en ${n(metasDia(est(), hoy()).tdee)}.`, b: ver };
     }],
     [/series.*(semana|musculo|llevo)|volumen/, rVolumen],
     [/que (puedo |podria )?(comer|como|almuerzo|ceno|preparo)|hambre|cena|receta|ideas? (de|para) com/, rComer],

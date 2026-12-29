@@ -3,7 +3,7 @@ import { ALIMENTOS, CATEGORIAS, COMBOS, COMIDAS, EJEMPLOS } from './data-foods.j
 import { CALENTAMIENTO, CARDIO_CASA, EJ, ESTIRAMIENTO, IMAGENES, MODOS, REGLAS, SESIONES, enCasa, equipoDe, imagenDe } from './data-workouts.js';
 import {
   ANIMO, CAMPOS_CONFIG, CAMPOS_CUERPO, CAMPOS_MEDIDAS, DIAS, HABITOS, SECTORES, esquemaEj, habitosDe, sector, MESES, META_RACHA, MOMENTOS, PARTES, TODOS, altaProteina, bajaKcal, cargar, checklist, clave, cumplimiento, diaSemana, difDias,
-  cambioTendencia, serieTendencia, tendenciaEn, tramosPeso, mejorQue, record, records, serieTxt, ejerciciosDe, elegido, opcionesDe, repsDe, sesionElegida, ultimaMedida, esFecha, esc, faseDe, fases, fechaCorta, fmt, fotosDB, grasaNavy, grasas, grupo, guardarEstado, hoy, itemsDia, kcalExtra, EXTRAS, extraDia, ajusteSuave, medallas, mejorRacha, proximaFoto, tendencia,
+  GASTO, gastoReal, pesoComiendo, cambioTendencia, serieTendencia, tendenciaEn, tramosPeso, mejorQue, record, records, serieTxt, ejerciciosDe, elegido, opcionesDe, repsDe, sesionElegida, ultimaMedida, esFecha, esc, faseDe, fases, fechaCorta, fmt, fotosDB, grasaNavy, grasas, grupo, guardarEstado, hoy, itemsDia, kcalExtra, EXTRAS, extraDia, ajusteSuave, medallas, mejorRacha, proximaFoto, tendencia,
   leerNum, lunesDe, mayor, medidasActuales, metasDia, metasMacros, metasPara, minutosFuerza, modoDe, movimiento, pesajes, pesoActual, pesoIdeal, pesoMeta,
   pesoPromedio, proteinaMeta, proyeccion, racha, ritmo, sanear, semaforo, semanas, sesionDe, sugerencia, sumarDias, tipoDia, tmb, totales, valido, volumen
 } from './motor.js';
@@ -334,6 +334,21 @@ function planDia(f, pr) {
   if (f <= hoy()) return metasDia(estado, f).kcal;
   return pr.find((p) => p.f === f)?.kcal ?? metasPara(estado, f, tipoDia(estado, f)).kcal;
 }
+/* Gasto diario estimado con lo que anota; mientras faltan datos muestra cuánto lleva. */
+function tarjetaGasto(act) {
+  const g = gastoReal(estado), k = estado.config, caja = cajita('¿Cómo se calcula el gasto real?', `Toma lo que comiste en promedio y le suma o resta la energía de tu cambio de peso, a ${fmt(7700)} kcal por kilo. Usa los últimos 28 días y se mezcla con la fórmula mientras hay pocos datos. Los días sin comida, o con menos de ${fmt(k.piso * 0.6)} kcal anotadas, no cuentan. En las primeras semanas de dieta se va agua y puede salir más alto de lo real; la creatina hace lo contrario.`);
+  if (!g.listo) {
+    const x = [['Días entre pesajes', g.dias, GASTO.dias], ['Pesajes', g.pesajes, GASTO.pesajes], ['Días con comida anotada', g.comidas, Math.max(GASTO.comidas, Math.ceil(Math.max(g.dias, GASTO.dias) * GASTO.cobertura))]];
+    return `<section class="tarjeta"><h2>Gasto real</h2><p class="suave" style="margin:4px 0 10px">Cuántas kcal quemas al día según tus propios datos. Aparece solo cuando se completen estas barras, contando los últimos 28 días.</p>${x.map(([n, v, m]) => `<div class="avance-gasto"><div class="fila"><span>${n}</span><b class="num">${Math.min(v, m)} de ${m}</b></div>${barra(v, m, v >= m ? 'verde' : 'amarillo', n)}</div>`).join('')}${g.cortos ? `<p class="suave mt">${g.cortos === 1 ? '1 día parece incompleto y no cuenta.' : `${g.cortos} días parecen incompletos y no cuentan.`}</p>` : ''}</section>${caja}`;
+  }
+  const r50 = (n) => fmt(Math.round(n / 50) * 50), sem = (kcal) => (g.gasto - kcal) / 7700 * 7, dif = g.gasto - g.formula, dias = difDias(hoy(), k.meta), piso = Math.round(metasDia(estado).base), s = sem(piso);
+  return `<section class="tarjeta"><h2>Gasto real</h2><div class="gasto-top"><b class="num">${r50(g.gasto)}</b><span>kcal al día<small class="num">margen de ±${fmt(g.margen)}</small></span></div>
+    <p class="suave">${Math.abs(dif) < 75 ? 'Casi igual a lo que calcula la fórmula.' : `Unas ${r50(Math.abs(dif))} kcal ${dif > 0 ? 'más' : 'menos'} que la fórmula (${r50(g.formula)}).`} Usa ${g.comidas} días de comida y ${g.pesajes} pesajes.</p>
+    <ul class="lista mt gasto"><li><span>Comes en promedio</span><b class="num">${fmt(g.come)} kcal</b></li><li><span>Tu peso cambia</span><b class="num">${Math.abs(g.kgSem) < 0.05 ? 'casi nada' : `${g.kgSem < 0 ? '−' : '+'}${fmt(Math.abs(g.kgSem), 1)} kg/semana`}</b></li>
+      <li><span>Con tu meta de ${fmt(piso)} kcal<small>Estimado con tu gasto real</small></span><b class="num">${Math.abs(s) < 0.05 ? 'te mantienes' : `${s > 0 ? '−' : '+'}${fmt(Math.abs(s), 1)} kg/semana`}</b></li>
+      ${dias > 0 ? `<li><span>Peso el ${fechaCorta(k.meta)}<small>Si comes esa meta todos los días</small></span><b class="num">≈ ${fmt(pesoComiendo(act, g.gasto, piso, dias), 0)} kg</b></li>` : ''}<li><span>Para mantener tu peso</span><b class="num">${r50(g.gasto)} kcal</b></li></ul>
+    ${g.cortos ? `<p class="suave mt">${g.cortos === 1 ? '1 día parece incompleto y no se contó.' : `${g.cortos} días parecen incompletos y no se contaron.`}</p>` : ''}</section>${caja}`;
+}
 /* Metas cortas: tramos ya logrados, el actual con su avance y los que vienen. */
 function tarjetaTramos(act) {
   const l = tramosPeso(estado);
@@ -533,7 +548,7 @@ const VISTAS = {
   'progreso/peso'() {
     const k = estado.config, ps = pesajes(estado).filter((f) => f <= hoy()), serie = serieTendencia(estado).filter((p) => p.f <= hoy()), reg = estado.logs[hoy()]?.peso;
     const anotar = `<section class="tarjeta"><h2>${reg ? `Hoy anotaste ${fmt(reg, 1)} kg` : 'Peso de hoy'}</h2>${formLinea('peso', 'peso-prog', `Peso en kg, ej. ${fmt(pesoActual(estado), 1)}`, '', !!reg)}</section>`;
-    if (!ps.length) return `${anotar}<section class="tarjeta c"><h2>Tu tendencia parte con el primer pesaje</h2><p class="suave mt">La balanza sube y baja por agua, sal y comida. Aquí verás tu peso sin esos saltos y la meta dividida en tramos cortos.</p></section>${X.tarjetaRitmo()}`;
+    if (!ps.length) return `${anotar}<section class="tarjeta c"><h2>Tu tendencia parte con el primer pesaje</h2><p class="suave mt">La balanza sube y baja por agua, sal y comida. Aquí verás tu peso sin esos saltos y la meta dividida en tramos cortos.</p></section>${X.tarjetaRitmo()}${tarjetaGasto(null)}`;
     const act = serie.at(-1).v, dif = estado.logs[ps.at(-1)].peso - act, cambio = (n) => { const c = cambioTendencia(estado, n); return c === null ? '—' : Math.abs(c) < 0.05 ? '0,0' : `${c > 0 ? '+' : '−'}${fmt(Math.abs(c), 1)}`; };
     const ini = Math.round((act - estado.perfil.pesoInicial) * 10) / 10, dice = Math.abs(dif) < 0.3 ? 'La balanza y tu tendencia van casi iguales.' : dif > 0 ? `La balanza marcó ${fmt(dif, 1)} kg más que tu tendencia. Un salto así suele ser agua, sal o comida, no grasa.` : `La balanza marcó ${fmt(-dif, 1)} kg menos que tu tendencia. Parte puede ser agua: si se mantiene, la tendencia baja también.`;
     const r = ui.rangoPeso ?? '30', todo = r === 'meta', desde = mayor(ps[0], todo ? ps[0] : sumarDias(hoy(), 1 - Number(r))), d0 = desde > sumarDias(hoy(), -6) ? sumarDias(hoy(), -6) : desde, hasta = todo ? mayor(k.meta, hoy()) : hoy(), n = difDias(d0, hasta);
@@ -548,6 +563,7 @@ const VISTAS = {
     ${tarjetaTramos(act)}
     <section class="tarjeta"><h2 style="margin-bottom:12px">Balanza y tendencia</h2>${pildoras([['30', '30 días'], ['90', '90 días'], ['meta', 'Hasta la meta']], r, 'rango-peso', 'arena')}${grafico({ desde: d0, hasta, ejeX, aria: `Tendencia de peso, ahora ${fmt(act, 1)} kg`, capas })}</section>
     ${X.tarjetaRitmo()}
+    ${tarjetaGasto(act)}
     ${cajita('¿Cómo se calcula la tendencia?', 'Junta tus pesajes de los últimos 28 días y da más importancia a los recientes, así un día alto la mueve poco. No hace falta pesarte todos los días, pero con 3 o más por semana es más confiable. Tus calorías siguen usando el promedio de siempre.')}
     ${ps.length ? `<details class="tarjeta acordeon" data-k="pesos"${abierto('pesos')}><summary>Historial de pesajes (${ps.length})</summary><ul class="lista num pesos">${[...ps].reverse().map((f) => `<li><span>${fechaCorta(f)} ${f.slice(0, 4)}</span><span><b>${fmt(estado.logs[f].peso, 1)} kg</b> <small>tendencia ${fmt(serie.find((p) => p.f === f).v, 1)}</small> <button type="button" class="btn txt" data-accion="borrar-log" data-f="${f}" data-k="peso" aria-label="Borrar peso del ${fechaCorta(f)}">✕</button></span></li>`).join('')}</ul></details>` : ''}`;
   },
@@ -1231,13 +1247,25 @@ X.vigilar(2500);
 if (!estado.perfil.onboarding) abrirOnboarding();
 navigator.storage?.persist?.().catch(() => {});
 
+/* Debe coincidir con CACHE en sw.js. */
+const VERSION = 'mc103-v10';
 if ('serviceWorker' in navigator) {
   // La versión nueva se activa sola (skipWaiting) y la página se recarga una vez para usarla.
   const habia = !!navigator.serviceWorker.controller;
   let recargando = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (habia && !recargando) { recargando = true; location.reload(); } });
+  // Si el cambio ocurrió mientras esta página cargaba, el aviso se pierde: se pregunta la versión y se recarga una sola vez.
+  navigator.serviceWorker.addEventListener('message', ({ data }) => {
+    if (!data?.version || data.version === VERSION || recargando || sessionStorage.getItem('mc103.recarga') === data.version) return;
+    recargando = true; sessionStorage.setItem('mc103.recarga', data.version); location.reload();
+  });
+  navigator.serviceWorker.startMessages();
+  navigator.serviceWorker.controller?.postMessage({ version: true });
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+    // Una versión nueva puede quedar en espera si la anterior tenía una petición a medias: se le insiste.
+    const activar = () => reg.waiting?.postMessage({ activar: true });
+    [1500, 4000, 10000, 30000].forEach((ms) => setTimeout(activar, ms));
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { activar(); reg.update().catch(() => {}); } });
     // Las ilustraciones se guardan aparte, en segundo plano, para verlas sin conexión.
     navigator.serviceWorker.ready.then((r) => r.active?.postMessage({ imagenes: IMAGENES }));
   }).catch(() => { /* sin SW la app funciona igual, solo que con conexión */ });
