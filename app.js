@@ -3,7 +3,7 @@ import { ALIMENTOS, CATEGORIAS, COMBOS, COMIDAS, EJEMPLOS } from './data-foods.j
 import { CALENTAMIENTO, CARDIO_CASA, EJ, ESTIRAMIENTO, IMAGENES, MODOS, REGLAS, SESIONES, enCasa, equipoDe, imagenDe } from './data-workouts.js';
 import {
   ANIMO, CAMPOS_CONFIG, CAMPOS_CUERPO, CAMPOS_MEDIDAS, DIAS, HABITOS, SECTORES, esquemaEj, habitosDe, sector, MESES, META_RACHA, MOMENTOS, PARTES, TODOS, altaProteina, bajaKcal, cargar, checklist, clave, cumplimiento, diaSemana, difDias,
-  ejerciciosDe, elegido, opcionesDe, repsDe, sesionElegida, ultimaMedida, esFecha, esc, faseDe, fases, fechaCorta, fmt, fotosDB, grasaNavy, grasas, grupo, guardarEstado, hoy, itemsDia, kcalExtra, EXTRAS, extraDia, ajusteSuave, medallas, mejorRacha, proximaFoto, tendencia,
+  mejorQue, record, records, serieTxt, ejerciciosDe, elegido, opcionesDe, repsDe, sesionElegida, ultimaMedida, esFecha, esc, faseDe, fases, fechaCorta, fmt, fotosDB, grasaNavy, grasas, grupo, guardarEstado, hoy, itemsDia, kcalExtra, EXTRAS, extraDia, ajusteSuave, medallas, mejorRacha, proximaFoto, tendencia,
   leerNum, lunesDe, mayor, medidasActuales, metasDia, metasMacros, metasPara, minutosFuerza, modoDe, movimiento, pesajes, pesoActual, pesoIdeal, pesoMeta,
   pesoPromedio, proteinaMeta, proyeccion, racha, ritmo, sanear, semaforo, semanas, sesionDe, sugerencia, sumarDias, tipoDia, tmb, totales, valido, volumen
 } from './motor.js';
@@ -18,7 +18,7 @@ const SUBS = {
   rutina: [['hoy', 'Hoy'], ['semana', 'Semana'], ['ejercicios', 'Ejercicios'], ['fases', 'Fases'], ['planb', 'Plan B']],
   comida: [['registro', 'Registro'], ['buscar', 'Buscar'], ['mcd', "McDonald's"], ['guia', 'Guía'], ['compras', 'Compras']],
   plan: [['mensual', 'Mensual'], ['semanal', 'Semanal'], ['diario', 'Diario']],
-  progreso: [['diario', 'Diario'], ['semanal', 'Semanal'], ['mensual', 'Mensual'], ['medidas', 'Medidas'], ['fotos', 'Fotos'], ['logros', 'Logros']]
+  progreso: [['diario', 'Diario'], ['semanal', 'Semanal'], ['mensual', 'Mensual'], ['records', 'Récords'], ['medidas', 'Medidas'], ['fotos', 'Fotos'], ['logros', 'Logros']]
 };
 const TITULOS = { hoy: 'Hoy', rutina: 'Rutina', comida: 'Comida', plan: 'Plan', progreso: 'Progreso' };
 const comidaPorHora = () => { const h = new Date().getHours(); return h >= 5 && h < 11 ? 'desayuno' : h >= 11 && h < 17 ? 'almuerzo' : 'once'; };
@@ -162,6 +162,23 @@ function siguiente(orig) {
   for (let n = 1; n <= ops.length; n++) { const id = ops[(i + n) % ops.length]; if (!otros.has(id)) return id; }
   return ops[0];
 }
+const lineaRecord = (id) => { const r = record(estado, id); return r ? `<button type="button" class="linea-record" data-accion="ver-record" data-id="${id}"><span aria-hidden="true">🏆</span><span>${r.hitos.length ? 'Récord' : 'Mejor serie'}: <b class="num">${serieTxt(id, r.mejor)}</b><small class="num">${fechaCorta(r.f)}</small></span><b aria-hidden="true">›</b></button>` : ''; };
+/* Qué cambió entre la primera sesión y la mejor serie. */
+function avance({ id, inicio: a, mejor: m }) {
+  const x = EJ[id], d = Math.round((m.kg - a.kg) * 10) / 10, n = m.reps - a.reps;
+  return d ? `${d > 0 ? '+' : '−'}${kg(Math.abs(d))} kg${x.ayuda ? ' de ayuda' : ''}` : n > 0 ? `+${fmt(n)} ${x.seg ? 's' : n === 1 ? 'rep' : 'reps'}` : '';
+}
+function abrirRecord(id) {
+  const r = record(estado, id), x = EJ[id];
+  if (!r) { hoja.close(); return; }
+  const peso = !!x.ayuda || r.h.some((q) => q.mejor.kg > 0), pts = r.h.map((q) => ({ f: q.f, v: peso ? q.mejor.kg : q.mejor.reps })), a = r.h[0].f, z = r.h.at(-1).f, hitos = new Set(r.hitos.map((q) => q.f)), av = avance(r);
+  const que = peso ? (x.ayuda ? 'Kilos de ayuda' : 'Kilos de tu mejor serie') : x.seg ? 'Segundos' : 'Repeticiones';
+  abrirHoja(x.n, `<div class="record-top"><span aria-hidden="true">🏆</span><div><b class="num">${serieTxt(id, r.mejor)}</b><p class="suave num">${fechaCorta(r.f)}${av ? ` · ${av} desde que partiste` : r.h.length > 1 ? ' · tu marca de partida' : ' · primera sesión'}</p></div></div>
+    ${r.h.length > 1 ? `<h3 class="mt">${que}</h3>${grafico({ desde: a, hasta: z, ejeX: [[a, fechaCorta(a)], [z, fechaCorta(z)]], aria: `${que} por sesión en ${x.n}`, capas: [{ nombre: x.ayuda ? 'Mientras más baja, mejor' : 'Mejor serie de cada sesión', tono: 'verde', puntos: true, fin: true, pts }] })}` : '<p class="nota beige mt">Con tu próxima sesión de este ejercicio aparece el gráfico.</p>'}
+    <h3 class="mt">Sesiones</h3><ul class="lista">${[...r.h].reverse().slice(0, 12).map((q) => `<li><span style="flex:1">${fechaCorta(q.f)}${hitos.has(q.f) ? ` ${chip('Récord', 'verde')}` : ''}<small class="num">${q.s.map((s) => serieTxt(id, s)).join(', ')}</small></span><button type="button" class="btn chico" data-accion="borrar-sesion" data-id="${id}" data-f="${q.f}" aria-label="Borrar la sesión del ${fechaCorta(q.f)}">Borrar</button></li>`).join('')}</ul>
+    <p class="suave mt">Si anotaste mal un peso, borra esa sesión y el récord se recalcula.</p>
+    <button type="button" class="btn ancho mt" data-accion="ficha" data-id="${id}">Ver cómo se hace</button>`);
+}
 const conSeries = (id) => !!estado.rutinas.registros[hoy()]?.[id]?.s?.some((s) => s?.ok);
 const repsTxt = (x, [a, b]) => `${a}–${b}${x.seg ? ' s' : ''}${x.lado ? ' por lado' : ''}`;
 
@@ -193,6 +210,7 @@ function tarjetaEj(slot, i, indice) {
     <div class="cuerpo">
       ${demo(id)}${metaEj(x, reps, slot, sug)}
       ${sug.txt ? `<p class="nota ${sug.sube ? 'verde' : 'beige'}" style="margin-bottom:12px">${sug.txt}</p>` : ''}
+      ${lineaRecord(id)}
       <label class="campo" style="margin-bottom:12px">${x.ayuda ? 'Ayuda inicial (kg)' : 'Peso inicial (kg)'}<input data-peso="${id}" inputmode="decimal" autocomplete="off" value="${String(estado.rutinas.pesos[id] ?? x.kg).replace('.', ',')}"></label>
       <div class="series"><div class="serie cab"><span>Serie</span><span>${x.ayuda ? 'kg de ayuda' : 'kg'}</span><span>${x.seg ? 'segundos' : 'reps'}</span><span>Hecha</span></div>
       ${Array.from({ length: slot.series }, (_, n) => { const s = reg?.s[n], q = datos({ ej: id, n, series: slot.series, tope: reps[1], desc: slot.desc });
@@ -510,6 +528,18 @@ const VISTAS = {
     <section class="tarjeta"><h2>Peso real y objetivo</h2>${grafico({ desde, hasta: k.meta, ejeX, aria: `Peso real y objetivo hasta el ${fechaCorta(k.meta)}. Meta ${fmt(pesoMeta(estado), 1)} kg`, capas: [
         { nombre: 'Objetivo', tono: 'beige', raya: true, fin: true, pts: dias.map((f) => ({ f, v: pesoIdeal(estado, f) })) }, { nombre: 'Proyección con tu meta diaria', tono: 'amarillo', fin: true, pts: pr.map((p) => ({ f: p.f, v: p.peso })) }, { nombre: 'Real', tono: 'verde', puntos: true, pts: ps.map((f) => ({ f, v: estado.logs[f].peso })) }] })}</section>
     ${ps.length ? `<details class="tarjeta acordeon" data-k="pesos"${abierto('pesos')}><summary>Historial de pesajes (${ps.length})</summary><ul class="lista num">${[...ps].reverse().map((f) => `<li><span>${fechaCorta(f)} ${f.slice(0, 4)}</span><span><b>${fmt(estado.logs[f].peso, 1)} kg</b> <button type="button" class="btn txt" data-accion="borrar-log" data-f="${f}" data-k="peso" aria-label="Borrar peso del ${fechaCorta(f)}">✕</button></span></li>`).join('')}</ul></details>` : ''}`;
+  },
+  'progreso/records'() {
+    const l = records(estado).sort((a, b) => b.h.at(-1).f.localeCompare(a.h.at(-1).f) || EJ[a.id].n.localeCompare(EJ[b.id].n));
+    if (!l.length) return `<section class="tarjeta c"><p class="copa" aria-hidden="true">🏆</p><h2>Tus récords parten aquí</h2><p class="suave" style="margin:6px 0 14px">Marca con ✓ las series de tu rutina. La primera sesión de cada ejercicio es tu punto de partida y desde la segunda verás tu avance.</p><button type="button" class="btn pri" data-accion="ir" data-tab="rutina" data-sub="hoy">Ir a mi rutina</button></section>`;
+    const hitos = l.flatMap((r) => r.hitos.map((q) => ({ ...q, id: r.id }))).sort((a, b) => b.f.localeCompare(a.f)), mes = hitos.filter((q) => q.f.startsWith(hoy().slice(0, 7))).length;
+    const zonas = SECTORES.map(([n]) => n).filter((n) => l.some((r) => sector(r.id) === n)), z = zonas.includes(ui.zonaRec) ? ui.zonaRec : 'Todos', ver = l.filter((r) => z === 'Todos' || sector(r.id) === z);
+    const fila = (id, txt, lado) => `<li><button type="button" data-accion="ver-record" data-id="${id}"><i style="background-image:url(${imagenDe(id).src})" aria-hidden="true"></i><span>${EJ[id].n}${txt}</span>${lado}<b aria-hidden="true">›</b></button></li>`;
+    return `<section class="tarjeta tres-datos">${[[hitos.length, 'récords en total'], [mes, 'este mes'], [l.length, l.length === 1 ? 'ejercicio' : 'ejercicios']].map(([n, t]) => `<div><b class="num">${n}</b><span class="suave">${t}</span></div>`).join('')}</section>
+    ${hitos.length ? `<section class="tarjeta"><h2>Últimos récords</h2><ul class="lista lista-ej">${hitos.slice(0, 3).map((q) => fila(q.id, `<small class="num">${serieTxt(q.id, q.serie)}</small><small class="num">Antes: ${serieTxt(q.id, q.antes)}</small>`, chip(fechaCorta(q.f), 'verde'))).join('')}</ul></section>` : '<p class="nota beige">Ya tienes tu punto de partida. Tu primer récord llega cuando subas kilos o repeticiones.</p>'}
+    <div class="filtros">${['Todos', ...zonas].map((n) => `<button type="button" data-accion="zona-rec" data-id="${n}" aria-pressed="${n === z}">${n}</button>`).join('')}</div>
+    <section class="tarjeta"><h2>Mejor serie por ejercicio</h2><ul class="lista lista-ej">${ver.map((r) => { const a = avance(r); return fila(r.id, `<small class="num">${serieTxt(r.id, r.mejor)}</small><small>${equipoDe(r.id).n}${EJ[r.id].casa ? ' · En casa' : ''}</small>`, a ? chip(a, 'verde') : ''); }).join('')}</ul></section>
+    ${cajita('¿Qué cuenta como récord?', 'Más kilos que tu mejor serie anterior o, con los mismos kilos, más repeticiones. En la dominada asistida es menos ayuda. Solo cuentan las series marcadas con ✓. No hace falta un récord cada semana: mantener tu fuerza mientras bajas de peso ya es un buen resultado.')}`;
   },
   'progreso/medidas'() {
     const g = grasas(estado), ms = Object.keys(estado.logs).filter((f) => Object.keys(estado.logs[f].medidas ?? {}).length).sort().reverse(), ini = estado.perfil.medidas, corto = (m) => m.label.replace(' (cm)', '');
@@ -891,6 +921,7 @@ const ACCIONES = {
   'dia-rutina'(d) { ui.diaRutina = d.f; render(); }, fase(d) { ui.fase = Number(d.n); render(); }, 'sesion-fase'(d) { ui.sesionF = d.id; render(); }, 'sesion-b'(d) { ui.sesionB = d.id; render(); },
   serie(d, b) {
     const s = serieDe(d), fila = b.parentElement;
+    const antes = record(estado, d.ej);
     s.ok = !s.ok;
     if (s.ok) {
       for (const c of ['kg', 'reps']) if (s[c] === null) s[c] = leerNum($(`[data-c=${c}]`, fila).placeholder, c === 'kg' ? 1 : 0) || 0;
@@ -898,6 +929,17 @@ const ACCIONES = {
       if (Number(d.desc)) partirCrono(slot, Number(d.desc));
     }
     guardar('rutinas'); render();
+    // Avisa solo si ya había una sesión anterior con la cual comparar.
+    if (s.ok && s.reps > 0 && antes && antes.h[0].f < hoy() && mejorQue(d.ej, { kg: s.kg ?? 0, reps: s.reps }, antes.mejor)) toast(`🏆 ¡Nuevo récord! ${serieTxt(d.ej, { kg: s.kg ?? 0, reps: s.reps })}`, 'Ver', () => abrirRecord(d.ej));
+  },
+  'ver-record': (d) => abrirRecord(d.id),
+  'zona-rec'(d) { ui.zonaRec = d.id; render(); },
+  'borrar-sesion'(d) {
+    if (!confirm(`¿Borrar las series de ${EJ[d.id].n} del ${fechaCorta(d.f)}? No se puede deshacer.`)) return;
+    const reg = estado.rutinas.registros;
+    delete reg[d.f][d.id];
+    if (!Object.keys(reg[d.f]).length) delete reg[d.f];
+    guardar('rutinas'); render(); abrirRecord(d.id);
   },
   crono(d) {
     const t = Number(d.t);

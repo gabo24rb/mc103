@@ -3,7 +3,7 @@
 import { ALIMENTOS } from './data-foods.js';
 import { EJ, SESIONES } from './data-workouts.js';
 import {
-  DIAS, SECTORES, ajusteSuave, checklist, diaSemana, difDias, ejerciciosDe, opcionesDe, sesionElegida, esc, faseDe, fechaLarga, fmt, hoy, itemsDia, lunesDe, medidasActuales, metasDia, modoDe, movimiento,
+  record, records, serieTxt, DIAS, SECTORES, ajusteSuave, checklist, diaSemana, difDias, ejerciciosDe, opcionesDe, sesionElegida, esc, faseDe, fechaLarga, fmt, hoy, itemsDia, lunesDe, medidasActuales, metasDia, modoDe, movimiento,
   pesajes, pesoMeta, pesoPromedio, proteinaMeta, racha, sector, sesionDe, sugerencia, sumarDias, tendencia, totales, volumen
 } from './motor.js';
 
@@ -105,6 +105,13 @@ export function crearAsistente(app) {
     [/(en|la|mi) casa|plan b|no puedo ir al gim|gimnasio cerrado/, () => ({ t: 'Usa el Plan B: los mismos músculos con pesas y la kettlebell de 16 kg.', b: [b('Usar Plan B hoy', 'modo-ir', { id: 'casa' })] })],
     [/manana/, (q) => (/toca|entren|rutina|ejercicio/.test(q) ? rRutina(sumarDias(hoy(), 1)) : null)],
     [/(que|cual).*(toca|entreno|rutina|ejercicios)( .*)?hoy|rutina de hoy|entreno de hoy|que me toca|que entreno/, () => rRutina(hoy())],
+    [/record|mejor (marca|serie)|\bpr\b|(mas|mi) fuerza|mas fuerte/, (q) => {
+      const l = records(est()), ver = b('Ver récords', 'ir', { tab: 'progreso', sub: 'records' }), id = ejercicio(q), r = id && record(est(), id);
+      if (r) return { t: `Tu mejor serie en <b>${EJ[id].n}</b> es ${num(serieTxt(id, r.mejor))}, del ${fechaLarga(r.f)}.`, b: [ver] };
+      if (id) return { t: `Todavía no tienes series hechas en <b>${EJ[id].n}</b>.`, b: [ver] };
+      const h = l.flatMap((x) => x.hitos.map((y) => ({ ...y, id: x.id }))).sort((x, y) => y.f.localeCompare(x.f)).slice(0, 3);
+      return { t: h.length ? `Tus últimos récords:${lista(h.map((x) => `${EJ[x.id].n}: ${num(serieTxt(x.id, x.serie))}`))}` : l.length ? 'Ya tienes tu punto de partida. Tu primer récord llega cuando subas kilos o repeticiones.' : 'Aún no hay series hechas. Márcalas con ✓ en tu rutina y aquí verás tus récords.', b: [ver] };
+    }],
     [/series.*(semana|musculo|llevo)|volumen/, rVolumen],
     [/que (puedo |podria )?(comer|como|almuerzo|ceno|preparo)|hambre|cena|receta|ideas? (de|para) com/, rComer],
     [/proteina/, (q) => { const a = alimento(q); if (a) return rAlimento(a); const e = est(), t = totales(itemsDia(e, hoy())).p, m = proteinaMeta(e), f = Math.round(m - t); return { t: f > 0 ? `Llevas ${num(fmt(t))} de ${fmt(m)} g de proteína. Te faltan ${num(fmt(f), ' g')}. Repártelos en tus próximas comidas: 150 g de pollo cocido aportan cerca de 46 g y una lata de atún, unos 25 g.` : `Listo: ya llegaste a tu proteína de hoy con ${num(fmt(t), ' g')}.`, b: [b('Ideas para comer', 'preguntar', { q: '¿Qué puedo comer ahora?' })] }; }],

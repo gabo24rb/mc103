@@ -439,6 +439,29 @@ export function sugerencia(est, id, f) {
   return { kg: nuevo, sube: true, txt: `${antes} ¡Completaste el tope! Prueba ${fmt(nuevo, nuevo % 1 ? 1 : 0)} kg${x.ayuda ? ' de ayuda' : ''}.` };
 }
 
+/* ── Récords ──
+   La mejor serie es la de más kilos y, con los mismos kilos, la de más repeticiones o segundos.
+   En ejercicios con ayuda es al revés: menos kilos de ayuda es mejor. Solo cuentan series marcadas como hechas. */
+export const mejorQue = (id, a, b) => { const d = ((a.kg ?? 0) - (b.kg ?? 0)) * (EJ[id].ayuda ? -1 : 1); return d > 0 || (d === 0 && a.reps > b.reps); };
+export function historial(est, id) {
+  const reg = est.rutinas.registros;
+  return Object.keys(reg).filter((f) => reg[f][id]).sort().map((f) => {
+    const s = reg[f][id].s.filter((q) => q.ok && q.reps > 0).map((q) => ({ kg: q.kg ?? 0, reps: q.reps }));
+    return s.length ? { f, s, mejor: s.reduce((m, q) => (mejorQue(id, q, m) ? q : m)) } : null;
+  }).filter(Boolean);
+}
+/* La primera sesión es el punto de partida; desde ahí, cada mejora es un récord. */
+export function record(est, id) {
+  const h = historial(est, id);
+  if (!h.length) return null;
+  let mejor = h[0].mejor, f = h[0].f;
+  const hitos = [];
+  for (const x of h.slice(1)) if (mejorQue(id, x.mejor, mejor)) { hitos.push({ f: x.f, antes: mejor, serie: x.mejor }); mejor = x.mejor; f = x.f; }
+  return { id, h, mejor, f, hitos, inicio: h[0].mejor };
+}
+export const records = (est) => [...new Set(Object.values(est.rutinas.registros).flatMap((d) => Object.keys(d)))].map((id) => record(est, id)).filter(Boolean);
+export const serieTxt = (id, s) => { const x = EJ[id], r = `${fmt(s.reps)}${x.seg ? ' s' : ''}`; return s.kg || x.ayuda ? `${fmt(s.kg, s.kg % 1 ? 1 : 0)} kg${x.ayuda ? ' de ayuda' : ''} × ${r}` : `${r}${x.seg ? '' : s.reps === 1 ? ' repetición' : ' repeticiones'}`; };
+
 /* ───────────── 8. Cumplimiento diario ───────────── */
 export const itemsDia = (est, f) => COMIDAS.flatMap((m) => est.comidas.dias[f]?.[m.id] ?? []);
 export function cumplimiento(est, f) {
