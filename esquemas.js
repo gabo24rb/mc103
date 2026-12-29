@@ -2,14 +2,31 @@
 import { fmt, esc, fechaCorta, sumarDias, difDias } from './motor.js';
 
 export const COLOR = { verde: '#4E9A62', amarillo: '#D4A017', rojo: '#D15B5B', beige: '#A6927A' };
-const RADIO = 45, LARGO = 2 * Math.PI * RADIO;
+const RADIO = 45;
 export const datos = (o = {}) => Object.entries(o).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
 
+const arco = (c, r, p, clase = '') => { const L = 2 * Math.PI * r; return `<circle class="anillo ${clase}${p > 0 ? '' : ' vacio'}" cx="${c}" cy="${c}" r="${r}" stroke-dasharray="${(p * L).toFixed(1)} ${L.toFixed(1)}"/>`; };
+/* Tres aros concéntricos tipo reloj deportivo: [{ n, tono, pct }], de afuera hacia adentro. */
+export const aros = (l) => `<svg class="aros" viewBox="0 0 140 140" role="img" aria-label="${l.map((x) => `${x.n} ${Math.round(x.pct * 100)}%`).join(', ')}">${l.map((x, i) => `<g class="${x.tono}"><circle class="pista" cx="70" cy="70" r="${61 - i * 17}"/>${arco(70, 61 - i * 17, Math.min(1, x.pct))}</g>`).join('')}</svg>`;
+/* Dona de tramos: el largo es la parte del objetivo (kcal) y el relleno, lo consumido. */
+export function dona(l, valor, etiqueta) {
+  const total = l.reduce((n, x) => n + x.kcal, 0) || 1, r = 58, L = 2 * Math.PI * r, hueco = 9;
+  let ini = 0;
+  const tramos = l.map((x) => {
+    const largo = x.kcal / total * L, util = Math.max(0, largo - hueco), p = x.meta ? Math.min(1, x.v / x.meta) : 0, g = (ini + hueco / 2) / L * 360;
+    ini += largo;
+    const c = (clase, n) => `<circle class="${clase}" cx="70" cy="70" r="${r}" transform="rotate(${g.toFixed(1)} 70 70)" stroke-dasharray="${n.toFixed(1)} ${L.toFixed(1)}"/>`;
+    return `<g class="${x.tono}">${c('pista', util)}${c(`anillo${p > 0 ? '' : ' vacio'}`, util * p)}</g>`;
+  }).join('');
+  return `<div class="dona" role="img" aria-label="${l.map((x) => `${x.n}: ${fmt(x.v)} de ${fmt(x.meta)} gramos`).join(', ')}"><svg viewBox="0 0 140 140" aria-hidden="true">${tramos}</svg><span aria-hidden="true"><b class="num">${valor}</b>${etiqueta}</span></div>`;
+}
+/* Mini-esfera interactiva con ícono, nombre y valor. */
+export const mini = ({ ico, etiqueta, pct, valor, tono, d }) => `<button type="button" class="mini ${tono}"${datos(d)} aria-label="${esc(`${etiqueta}: ${valor}`)}"><span class="bola"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="pista" cx="50" cy="50" r="45"/>${arco(50, 45, Math.min(1, pct))}</svg><i aria-hidden="true">${ico}</i></span><b>${etiqueta}</b><small class="num">${valor}</small></button>`;
 /* Esfera con anillo de progreso. Es botón si recibe `d` (atributos data-*). */
 export function esfera({ pct = 0, valor, etiqueta = '', sub = '', tono = 'verde', tam = 104, d = null, aria = '', id = '' }) {
   const p = Math.min(1, Math.max(0, pct || 0)), tag = d ? 'button type="button"' : 'div role="img"';
   return `<${tag} class="esfera ${tono}" style="--t:${tam}px"${id ? ` id="${id}"` : ''}${datos(d ?? {})} aria-label="${esc(aria || `${etiqueta}: ${valor} ${sub}`)}">
-    <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="pista" cx="50" cy="50" r="${RADIO}"/>${p > 0 ? `<circle class="anillo" cx="50" cy="50" r="${RADIO}" stroke-dasharray="${(p * LARGO).toFixed(1)} ${LARGO.toFixed(1)}"/>` : ''}</svg>
+    <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="pista" cx="50" cy="50" r="${RADIO}"/>${arco(50, RADIO, p)}</svg>
     <span class="centro" aria-hidden="true"><b class="num">${valor}</b>${etiqueta ? `<span>${etiqueta}</span>` : ''}${sub ? `<small class="num">${sub}</small>` : ''}</span>
   </${d ? 'button' : 'div'}>`;
 }

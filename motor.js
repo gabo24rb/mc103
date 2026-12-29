@@ -1,5 +1,5 @@
 /* MC103 · Motor: fechas, validación, persistencia, cálculo, fases y cumplimiento. Sin interfaz. */
-import { COMIDAS } from './data-foods.js';
+import { CATEGORIAS, COMIDAS } from './data-foods.js';
 import { MODOS, SEMANA_BASE, FASES, EJ, SESIONES } from './data-workouts.js';
 
 /* ───────────── 1. Fechas (siempre 'AAAA-MM-DD' en hora local) ───────────── */
@@ -65,9 +65,10 @@ export const porDefecto = () => ({
   },
   config: {
     inicio: '2027-01-01', meta: '2027-04-10', factorFuerza: 1.5, factorCardio: 1.4, factorDescanso: 1.25,
-    piso: 1850, protKg: 2, ventana: 7, aguaMl: 3500, vasoMl: 500, mcdMax: 4, suenoH: 7.5
+    piso: 1850, protKg: 2, ventana: 7, aguaMl: 3500, vasoMl: 500, mcdMax: 4, suenoH: 7.5,
+    habitos: { ocultos: [], propios: [] }     // propios: [{ id, nombre, m, desde }]
   },
-  logs: {},                                   // { fecha: { peso, medidas, mision: { modo, hecho, hora }, agua, sueno } }
+  logs: {},                                   // { fecha: { peso, medidas, mision: { modo, hecho, hora }, agua, sueno, habitos, animo } }
   comidas: {
     dias: {}, mcd: {},                        // dias: { fecha: { comida: [registros] } }; mcd: { lunes: cantidad }
     propias: [], cache: [], ajustes: {},      // alimentos y platos propios; resultados externos; correcciones a valores estimados
@@ -92,6 +93,7 @@ export function sanearAlimento(a) {
   for (const [k, max] of [['cant', 40], ['hora', 5], ['marca', 80]]) if (texto(a[k], max)) n[k] = texto(a[k], max);
   if (a.por === 'g' || a.por === 'u') n.por = a.por;
   if (a.ml === true) n.ml = true;
+  if (CATEGORIAS.some(([id]) => id === a.cat)) n.cat = a.cat;
   if (Array.isArray(a.u)) n.u = a.u.filter((x) => Array.isArray(x) && texto(x[0], 40) && x[1] > 0 && x[1] < 10000).map((x) => [texto(x[0], 40), Number(x[1])]);
   if (Array.isArray(a.partes)) n.partes = a.partes.filter((x) => texto(x, 160)).map((x) => texto(x, 160));
   return n;
@@ -112,6 +114,12 @@ export function sanear(crudo) {
   e.perfil.onboarding = perfil.onboarding === true;
   if (esFecha(config.inicio) && esFecha(config.meta) && config.inicio < config.meta) Object.assign(e.config, { inicio: config.inicio, meta: config.meta });
 
+  if (esObj(config.habitos)) {
+    const { ocultos, propios } = config.habitos;
+    if (Array.isArray(ocultos)) e.config.habitos.ocultos = ocultos.filter((x) => typeof x === 'string');
+    if (Array.isArray(propios)) e.config.habitos.propios = propios.filter((h) => esObj(h) && texto(h.id, 40) && texto(h.nombre, 60))
+      .map((h) => ({ id: texto(h.id, 40), nombre: texto(h.nombre, 60), m: MOMENTOS.some(([x]) => x === h.m) ? h.m : 'tarde', desde: esFecha(h.desde) ? h.desde : '2026-01-01' }));
+  }
   const campoPeso = CAMPOS_CUERPO[0];
   for (const [f, l] of Object.entries(o('logs'))) {
     if (!esFecha(f) || !esObj(l)) continue;
@@ -120,6 +128,8 @@ export function sanear(crudo) {
     if (Number.isInteger(l.agua) && l.agua >= 0) n.agua = l.agua;
     if (esObj(l.mision)) n.mision = { modo: Object.hasOwn(MODOS, l.mision.modo) ? l.mision.modo : null, hecho: l.mision.hecho === true, ...(texto(l.mision.hora, 5) && { hora: texto(l.mision.hora, 5) }) };
     if (typeof l.sueno === 'number' && l.sueno > 0 && l.sueno <= 24) n.sueno = l.sueno;
+    if (esObj(l.habitos)) n.habitos = Object.fromEntries(Object.entries(l.habitos).filter(([, v]) => v === true));
+    if (esObj(l.animo)) n.animo = Object.fromEntries(ANIMO.map(([k]) => [k, l.animo[k]]).filter(([, v]) => [1, 2, 3].includes(v)));
     if (esObj(l.medidas)) n.medidas = Object.fromEntries(CAMPOS_MEDIDAS.filter((m) => valido(m, l.medidas[m.k])).map((m) => [m.k, l.medidas[m.k]]));
     e.logs[f] = n;
   }
@@ -362,8 +372,105 @@ export function cumplimiento(est, f) {
     { k: 'prot', n: 'Proteína', v: `${fmt(t.p)} g`, pct: t.p / prot, ok: t.p >= prot * 0.9, hay: it.length > 0 },
     { k: 'agua', n: 'Agua', v: `${fmt(agua / 1000, 1)} L`, pct: agua / k.aguaMl, ok: agua >= k.aguaMl, hay: agua > 0 },
     { k: 'entreno', n: 'Entreno', v: descanso ? 'Libre' : hecho ? '✓' : '—', pct: descanso || hecho ? 1 : 0, ok: descanso || hecho, hay: hecho || (descanso && !!l.mision) },
-    { k: 'sueno', n: 'Sueño', v: l.sueno ? `${fmt(l.sueno, l.sueno % 1 ? 1 : 0)} h` : '—', pct: (l.sueno ?? 0) / k.suenoH, ok: (l.sueno ?? 0) >= k.suenoH, hay: !!l.sueno }
+    { k: 'sueno', n: 'Sueño', v: l.sueno ? `${fmt(l.sueno, l.sueno % 1 ? 1 : 0)} h` : '—', pct: (l.sueno ?? 0) / k.suenoH, ok: (l.sueno ?? 0) >= Math.min(7, k.suenoH), hay: !!l.sueno }
   ];
   const n = x.filter((i) => i.ok).length, hay = x.some((i) => i.hay), h = hoy();
   return { x, n, hay, tono: f > h ? 'beige' : n >= 4 ? 'verde' : f === h ? 'amarillo' : !hay ? 'beige' : n >= 2 ? 'amarillo' : 'rojo' };
 }
+
+/* ───────────── 9. Hábitos, checklist y racha ───────────── */
+export const MOMENTOS = [['manana', 'Mañana', '🌅'], ['tarde', 'Tarde', '☀️'], ['noche', 'Noche', '🌙']];
+export const ANIMO = [['energia', 'Energía', ['Baja', 'Media', 'Alta']], ['hambre', 'Hambre', ['Poca', 'Normal', 'Mucha']], ['animo', 'Ánimo', ['Bajo', 'Bien', 'Genial']]];
+/* auto = se cumple solo con lo que registras; opcional = no baja tu porcentaje. */
+export const HABITOS = [
+  { id: 'peso', m: 'manana', nombre: 'Pesarse en ayunas', auto: true },
+  { id: 'agua1', m: 'manana', nombre: 'Primera botella de agua', auto: true },
+  { id: 'mcd', m: 'manana', nombre: "Decidir si hoy toca break McDonald's" },
+  { id: 'rutina', m: 'manana', nombre: 'Revisar la rutina del día' },
+  { id: 'almuerzo', m: 'tarde', nombre: 'Almuerzo registrado', auto: true },
+  { id: 'agua2', m: 'tarde', nombre: 'Mitad de la meta de agua', auto: true },
+  { id: 'entreno', m: 'tarde', nombre: 'Entreno Gymathius o cardio', auto: true },
+  { id: 'padel', m: 'tarde', nombre: 'Partido de pádel', opcional: true },
+  { id: 'once', m: 'tarde', nombre: 'Once registrada', auto: true },
+  { id: 'sinliq', m: 'tarde', nombre: 'Solo agua o bebidas sin azúcar' },
+  { id: 'prot', m: 'noche', nombre: 'Proteína objetivo cumplida', auto: true },
+  { id: 'kcal', m: 'noche', nombre: 'Calorías dentro del margen', auto: true },
+  { id: 'movilidad', m: 'noche', nombre: 'Movilidad o estiramiento, 5–10 min' },
+  { id: 'sueno', m: 'noche', nombre: 'Dormir 7–8 horas', auto: true },
+  { id: 'bolso', m: 'noche', nombre: 'Botella y bolso listos para mañana' }
+];
+export function checklist(est, f) {
+  const l = est.logs[f] ?? {}, k = est.config, { x } = cumplimiento(est, f), dia = est.comidas.dias[f] ?? {}, ml = (l.agua ?? 0) * k.vasoMl, t = totales(itemsDia(est, f));
+  const litros = (n) => `${fmt(n / 1000, n % 100 ? 2 : 1)} L`, kcalDe = (id) => (dia[id]?.length ? `${fmt(totales(dia[id]).kcal)} kcal` : 'Sin registro');
+  const auto = {
+    peso: [!!l.peso, false, l.peso ? `${fmt(l.peso, 1)} kg` : 'Sin registro'],
+    agua1: [ml >= 500, ml > 0, `${litros(ml)} de 0,5 L`],
+    almuerzo: [!!dia.almuerzo?.length, false, kcalDe('almuerzo')],
+    agua2: [ml >= k.aguaMl / 2, ml > 0, `${litros(ml)} de ${litros(k.aguaMl / 2)}`],
+    entreno: [x[3].ok, movimiento(est, f).pct > 0, modoDe(est, f) === 'descanso' ? 'Descanso total' : SESIONES[sesionDe(est, f)].nombre],
+    once: [!!dia.once?.length, false, kcalDe('once')],
+    prot: [x[1].ok, x[1].hay, `${fmt(t.p)} de ${fmt(proteinaMeta(est))} g`],
+    kcal: [x[0].ok, x[0].hay && !x[0].exceso, `${fmt(t.kcal)} de ${fmt(metasDia(est, f).kcal)} kcal`],
+    sueno: [x[4].ok, x[4].hay, l.sueno ? `${fmt(l.sueno, l.sueno % 1 ? 1 : 0)} h registradas` : 'La noche anterior']
+  };
+  const { ocultos, propios } = k.habitos;
+  const lista = [...HABITOS, ...propios.filter((h) => h.desde <= f)].filter((h) => !ocultos.includes(h.id)).map((h) => {
+    const [ok, curso, sub] = h.auto ? auto[h.id] : [!!l.habitos?.[h.id], false, h.opcional ? 'Opcional, no baja tu porcentaje' : ''];
+    return { ...h, ok, curso, sub };
+  });
+  const base = lista.filter((h) => !h.opcional), n = base.filter((h) => h.ok).length;
+  return { lista, n, total: base.length, pct: base.length ? n / base.length : 0 };
+}
+/* Días seguidos con 80% o más. El día de hoy suma si ya llegó, y no corta la racha si aún no. */
+export const META_RACHA = 0.8;
+export function racha(est) {
+  let f = hoy(), n = 0;
+  if (checklist(est, f).pct < META_RACHA) f = sumarDias(f, -1);
+  while (est.logs[f] && checklist(est, f).pct >= META_RACHA) { n++; f = sumarDias(f, -1); }
+  return n;
+}
+
+/* ───────────── 10. Movimiento, volumen muscular, macros y semáforo ───────────── */
+const seriesHechas = (est, f) => Object.values(est.rutinas.registros[f] ?? {}).reduce((n, r) => n + r.s.filter((s) => s.ok).length, 0);
+const planDe = (est, f) => { const s = sesionDe(est, f); return s ? ejerciciosDe(s, faseDe(est, f).n, modoDe(est, f) === 'casa') : []; };
+/* Avance del entreno: las series pesan 80% y el cardio 20%; marcar la misión lo completa. */
+export function movimiento(est, f) {
+  const l = est.logs[f] ?? {}, modo = modoDe(est, f), cardio = !!l.habitos?.cardio, hecho = !!l.mision?.hecho;
+  if (modo === 'descanso') return { pct: 1, txt: 'Descanso', hechas: 0, plan: 0, cardio, hecho };
+  const plan = planDe(est, f).reduce((n, x) => n + x.series, 0), hechas = seriesHechas(est, f);
+  if (hecho) return { pct: 1, txt: 'Completado', hechas, plan, cardio: true, hecho };
+  if (!plan) return { pct: cardio ? 1 : 0, txt: cardio ? 'Cardio hecho' : 'Cardio pendiente', hechas, plan, cardio, hecho };
+  return { pct: Math.min(1, hechas / plan) * 0.8 + (cardio ? 0.2 : 0), txt: `${hechas}/${plan} series`, hechas, plan, cardio, hecho };
+}
+export const SECTORES = [['Pierna', /cuádriceps|glúteo|femoral|gemelo|aductor/i], ['Espalda', /dorsal|espalda|trapecio/i], ['Pecho', /pecho/i], ['Hombros', /hombro/i], ['Brazos', /bíceps|tríceps/i], ['Core', /core|oblicuo/i]];
+const sector = (id) => SECTORES.find(([, re]) => re.test(EJ[id].m))[0];
+/* Series registradas y planificadas por sector en la semana que parte en `lunes`. */
+export function volumen(est, lunes) {
+  const v = Object.fromEntries(SECTORES.map(([n]) => [n, { n, hechas: 0, plan: 0 }]));
+  for (let i = 0; i < 7; i++) {
+    const f = sumarDias(lunes, i);
+    for (const x of planDe(est, f)) v[sector(x.id)].plan += x.series;
+    for (const [id, r] of Object.entries(est.rutinas.registros[f] ?? {})) v[sector(id)].hechas += r.s.filter((s) => s.ok).length;
+  }
+  return Object.values(v);
+}
+/* Objetivo de macros: proteína fija, 30% de las kcal en grasas y el resto en carbohidratos. */
+export function metasMacros(est, f) {
+  const kcal = metasDia(est, f).kcal, p = proteinaMeta(est), g = kcal * 0.3 / 9;
+  return { p, g: Math.round(g), c: Math.max(0, Math.round((kcal - p * 4 - g * 9) / 4)) };
+}
+/* kcal y proteína por 100 g; null si solo se conoce el valor por porción. */
+function por100(a) {
+  if (a.por === 'g') return a;
+  const g = a.u?.[0]?.[1];
+  return g ? { kcal: a.kcal * 100 / g, p: a.p * 100 / g } : null;
+}
+const cuotaProt = (a) => (a.kcal > 0 ? a.p * 4 / a.kcal : 0);
+export function semaforo(a) {
+  const d = por100(a), q = cuotaProt(a);
+  if (d ? d.kcal <= 60 : a.kcal <= 40) return 'verde';
+  if (q >= 0.32 && (!d || d.kcal <= 250 || q >= 0.7)) return 'verde';
+  return (d ? d.kcal >= 300 : a.kcal >= 300 && q < 0.3) ? 'rojo' : 'amarillo';
+}
+export const altaProteina = (a) => { const d = por100(a); return cuotaProt(a) >= 0.32 && (d ? d.p >= 8 : a.p >= 20); };
+export const bajaKcal = (a) => { const d = por100(a); return d ? d.kcal <= 100 : a.kcal <= 150; };
