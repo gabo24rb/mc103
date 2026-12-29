@@ -253,3 +253,9 @@ dialog::backdrop { background: rgb(166 146 122 / .5); }
 .globo { max-width: 94%; padding: 12px 14px; border: 1px solid var(--borde); border-radius: 18px 18px 18px 6px; background: var(--tarjeta); font-size: 14.5px; overflow-wrap: anywhere; } .globo .botones { margin-top: 10px; } .globo .demo { margin-top: 10px; }
 .globo.yo { justify-self: end; border-color: transparent; border-radius: 18px 18px 6px 18px; background: var(--verde-f); } .globo.rojo { background: var(--rojo-f); border-color: var(--rojo); }
 .asis-pie { position: sticky; bottom: calc(-20px - var(--abajo)); margin: 0 -16px calc(-20px - var(--abajo)); padding: 8px 16px calc(14px + var(--abajo)); border-top: 1px solid var(--borde); background: var(--fondo); } .ideas { margin: 0 -16px 8px; padding: 2px 16px; } .ideas button { padding: 4px 13px; font-size: 13px; }
+
+/* ── v6: tres opciones por ejercicio ── */
+.ej-caja { padding: 6px 16px 4px; } .ej-caja > .ej { padding: 0; } .ej-caja .mini-ej { width: 66px; height: 50px; }
+.trio { display: flex; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--borde); font-size: 13px; font-weight: 700; line-height: 1.25; }
+.trio > span:nth-child(2) { flex: 1; min-width: 0; } .trio small { display: block; font-weight: 500; color: var(--suave); font-size: 13px; }
+.puntos { display: flex; gap: 4px; } .puntos i { width: 9px; height: 9px; border-radius: 50%; background: var(--beige); } .puntos i.on { background: var(--verde); }

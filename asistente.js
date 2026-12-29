@@ -3,7 +3,7 @@
 import { ALIMENTOS } from './data-foods.js';
 import { EJ, SESIONES } from './data-workouts.js';
 import {
-  DIAS, SECTORES, ajusteSuave, checklist, diaSemana, difDias, ejerciciosDe, esc, faseDe, fechaLarga, fmt, hoy, itemsDia, lunesDe, medidasActuales, metasDia, modoDe, movimiento,
+  DIAS, SECTORES, ajusteSuave, checklist, diaSemana, difDias, ejerciciosDe, opcionesDe, sesionElegida, esc, faseDe, fechaLarga, fmt, hoy, itemsDia, lunesDe, medidasActuales, metasDia, modoDe, movimiento,
   pesajes, pesoMeta, pesoPromedio, proteinaMeta, racha, sector, sesionDe, sugerencia, sumarDias, tendencia, totales, volumen
 } from './motor.js';
 
@@ -46,7 +46,10 @@ export function crearAsistente(app) {
     }
     return max >= 0.6 ? top : null;
   }
-  const deHoy = () => { const e = est(), sid = sesionDe(e, hoy()); return sid ? ejerciciosDe(sid, faseDe(e, hoy()).n, modoDe(e, hoy()) === 'casa').map((x) => x.id) : []; };
+  const deHoy = () => sesionElegida(est(), hoy()).map((x) => x.id);
+  /* Las otras opciones del trío si el ejercicio está en la rutina de hoy; si no, sus alternativas. */
+  const otras = (id) => { const x = sesionElegida(est(), hoy()).find((q) => q.id === id); return x ? opcionesDe(plan(hoy()))[x.orig].filter((o) => o !== id) : EJ[id].alt; };
+  const plan = (f) => { const e = est(), sid = sesionDe(e, f); return sid ? ejerciciosDe(sid, faseDe(e, f).n, modoDe(e, f) === 'casa') : []; };
   const ejercicio = (q) => { const h = deHoy(), casa = modoDe(est(), hoy()) === 'casa'; return mejor(q, Object.keys(EJ), (id) => EJ[id].n, (id) => (h.includes(id) ? 0.12 : 0) + (!!EJ[id].casa === casa ? 0.05 : 0)); };
 
   /* ── Respuestas ── */
@@ -57,7 +60,7 @@ export function crearAsistente(app) {
   function rRutina(f) {
     const e = est(), sid = sesionDe(e, f), cuando = f === hoy() ? 'Hoy' : `El ${DIAS[diaSemana(f)].toLowerCase()}`;
     if (!sid) return { t: `${cuando} tienes descanso total. Camina un poco y duerme bien.`, b: [b('Ver semana', 'ir', { tab: 'rutina', sub: 'semana' })] };
-    const s = SESIONES[sid], l = ejerciciosDe(sid, faseDe(e, f).n, modoDe(e, f) === 'casa');
+    const s = SESIONES[sid], l = sesionElegida(e, f);
     return { t: `${cuando} toca <b>${s.nombre}</b>: ${s.foco.charAt(0).toLowerCase()}${s.foco.slice(1)}.${lista(l.length ? l.map((x) => `${EJ[x.id].n}, <span class="num">${x.series} × ${repsTxt(EJ[x.id], x.reps)}</span>`) : s.pasos.map((p) => `${p.n}, ${p.min} min`))}`, b: [b('Abrir rutina', 'ir', { tab: 'rutina', sub: f === hoy() ? 'hoy' : 'semana' })] };
   }
   function rComer() {
@@ -97,7 +100,7 @@ export function crearAsistente(app) {
     [/creatina/, () => { const l = est().logs[hoy()]?.habitos?.creatina; return { t: `Toma <b>3 a 5 g al día</b>, todos los días, entrenes o no. La hora da igual y no necesitas fase de carga.${lista(['Mézclala con agua y toma tu agua del día.', 'Puede subir la balanza cerca de 1 kg por agua en el músculo. No es grasa.', 'Si tienes un problema de riñón o tomas medicamentos, pregunta antes a tu médico.'])}${l ? 'Hoy ya la marcaste.' : ''}`, b: l ? [] : [b('Creatina lista', 'asis-habito', { id: 'creatina' })] }; }],
     [/me pase|exced|comi (mucho|de mas|demasiado)|culpa|arrepent/, () => { const a = ajusteSuave(est()); return { t: a.dias.length ? `Tranquilidad, un día no define tu plan. Vas ${num(`+${fmt(a.exceso)}`, ' kcal')} sobre tu meta. Vuelve a tu próxima comida normal, sin ayunos ni castigos. Te armé un ajuste suave para ${a.dias.length} días.` : 'Según lo que anotaste, hoy no hay un exceso que ajustar. Si falta algo, súmalo y lo revisamos.', b: [b(a.dias.length ? 'Ver ajuste suave' : 'Anotar comida', a.dias.length ? 'me-pase' : 'ir', { tab: 'comida', sub: 'registro' })] }; }],
     [/mcdonald|\bmc ?d|break|hamburguesa|big mac|papas fritas/, () => { const n = est().comidas.mcd[lunesDe(hoy())] ?? 0, m = est().config.mcdMax; return { t: n < m ? `Llevas ${num(`${n}/${m}`)} breaks de McDonald's esta semana, así que te ${m - n === 1 ? 'queda 1' : `quedan ${m - n}`}. Anótalo y elige bebida zero.` : `Ya usaste tus ${m} breaks de esta semana. Mejor elige una comida rápida con proteína.`, b: [b("Ver McDonald's", 'ir', { tab: 'comida', sub: 'mcd' }), b('Otra opción', 'preguntar', { q: '¿Qué puedo comer ahora?' })] }; }],
-    [/(ocupad|reemplaz|cambi|en vez de|alternativa)/, (q) => { const id = ejercicio(q); return id ? { t: `En vez de <b>${EJ[id].n}</b> puedes hacer:`, b: EJ[id].alt.map((a) => b(EJ[a].n, 'ficha', { id: a })) } : { t: 'Abre el ejercicio en tu rutina y toca <b>Cambiar ejercicio</b>. O escríbeme el nombre, por ejemplo: "cambiar press banca".', b: [b('Abrir rutina', 'ir', { tab: 'rutina', sub: 'hoy' })] }; }],
+    [/(ocupad|reemplaz|cambi|en vez de|alternativa|no (tengo|hay|esta) .*(maquina|polea|barra|mancuerna|implemento|banco|smith|prensa))/, (q) => { const id = ejercicio(q); return id ? { t: `En vez de <b>${EJ[id].n}</b> puedes hacer:`, b: otras(id).map((a) => b(EJ[a].n, 'ficha', { id: a })) } : { t: 'Cada ejercicio de tu rutina tiene 3 opciones: toca <b>⟳ Cambiar</b> en su tarjeta hasta ver una que puedas hacer. O escríbeme el nombre, por ejemplo: "cambiar press banca".', b: [b('Abrir rutina', 'ir', { tab: 'rutina', sub: 'hoy' })] }; }],
     [/apurad|apretad|poco tiempo|sin tiempo|30 min|rapido|express/, () => ({ t: 'Haz la versión corta: una comida que se prepara en 10 minutos y una rutina de 30 minutos en casa.', b: [b('Abrir plan rápido', 'plan-rapido')] })],
     [/(en|la|mi) casa|plan b|no puedo ir al gim|gimnasio cerrado/, () => ({ t: 'Usa el Plan B: los mismos músculos con pesas y la kettlebell de 16 kg.', b: [b('Usar Plan B hoy', 'modo-ir', { id: 'casa' })] })],
     [/manana/, (q) => (/toca|entren|rutina|ejercicio/.test(q) ? rRutina(sumarDias(hoy(), 1)) : null)],

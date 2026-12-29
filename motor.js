@@ -1,6 +1,6 @@
 /* MC103 · Motor: fechas, validación, persistencia, cálculo, fases y cumplimiento. Sin interfaz. */
 import { CATEGORIAS, COMIDAS, SECCIONES } from './data-foods.js';
-import { MODOS, SEMANA_BASE, FASES, EJ, SESIONES } from './data-workouts.js';
+import { MODOS, SEMANA_BASE, FASES, EJ, SESIONES, EXIGENTES, enCasa, equipoDe } from './data-workouts.js';
 
 /* ───────────── 1. Fechas (siempre 'AAAA-MM-DD' en hora local) ───────────── */
 export const aFecha = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -81,6 +81,7 @@ export const porDefecto = () => ({
     semana: [...SEMANA_BASE],
     registros: {},                            // { fecha: { ejercicio: { tope, s: [{ kg, reps, ok }] } } }
     pesos: {}, cambios: {},                   // peso inicial por ejercicio; { fecha: { original: reemplazo } }
+    preferidos: {},                           // { original: reemplazo } elegido para siempre
     sumados: {}                               // { fecha: [ejercicio] } agregados por gusto ese día
   }
 });
@@ -171,6 +172,7 @@ export function sanear(crudo) {
   for (const [f, d] of Object.entries(esObj(rut.cambios) ? rut.cambios : {})) {
     if (esFecha(f) && esObj(d)) e.rutinas.cambios[f] = Object.fromEntries(Object.entries(d).filter(([x, y]) => Object.hasOwn(EJ, x) && Object.hasOwn(EJ, y)));
   }
+  for (const [x, y] of Object.entries(esObj(rut.preferidos) ? rut.preferidos : {})) if (Object.hasOwn(EJ, x) && typeof y === 'string' && Object.hasOwn(EJ, y)) e.rutinas.preferidos[x] = y;
   for (const [f, l] of Object.entries(esObj(rut.sumados) ? rut.sumados : {})) {
     if (esFecha(f) && Array.isArray(l)) e.rutinas.sumados[f] = [...new Set(l.filter((x) => typeof x === 'string' && Object.hasOwn(EJ, x)))];
   }
@@ -311,6 +313,11 @@ export function pesoIdeal(est, f) {
 export function medidasActuales(est) {
   return Object.keys(est.logs).sort().reduce((m, f) => ({ ...m, ...est.logs[f].medidas }), { ...est.perfil.medidas });
 }
+/* Las medidas se piden una vez por semana: vuelven a aparecer 7 días después de la última y quedan hasta anotarlas. */
+export function ultimaMedida(est, f = hoy()) {
+  return Object.keys(est.logs).filter((d) => d <= f && est.logs[d].medidas && Object.keys(est.logs[d].medidas).length).sort().pop() ?? null;
+}
+export const medidasPendientes = (est, f = hoy()) => difDias(ultimaMedida(est, f) ?? fases(est)[0].desde, f) >= 7;
 export function grasas(est) {
   const m = medidasActuales(est);
   return { m, cintura: grasaNavy(est.perfil, m.cintura, m.cuello, m.cadera), ombligo: grasaNavy(est.perfil, m.bajo_ombligo, m.cuello, m.cadera) };
@@ -373,6 +380,48 @@ export function ejerciciosDe(idSesion, fase, casa = false) {
     return p.map((id, j) => una(id, `${L}${j + 1}`, rondas, j ? base.c.desc : 0));
   });
 }
+/* ── Tres opciones por ejercicio ──
+   Cada lugar de la sesión tiene el original y dos alternativas de la misma zona, idealmente con otro implemento.
+   Ningún ejercicio se repite entre los tríos de un mismo día. */
+const ZONAS = [['cuad', /cuádriceps/i], ['aductor', /aductor/i], ['femoral', /femoral/i], ['gluteo', /glúteo/i], ['gemelo', /gemelo/i], ['pecho', /pecho/i], ['dorsal', /dorsal/i], ['espalda', /^espalda/i], ['lateral', /hombro lateral/i], ['posterior', /posterior/i], ['hombro', /hombro/i], ['trapecio', /trapecio/i], ['biceps', /bíceps/i], ['triceps', /tríceps/i], ['core', /core|oblicuo/i]];
+const zonaDe = (m) => ZONAS.find(([, re]) => re.test(m))[0];
+const CERCA = { aductor: ['gluteo'], gluteo: ['aductor', 'femoral'], femoral: ['gluteo'], dorsal: ['espalda'], espalda: ['dorsal'], hombro: ['lateral'], lateral: ['hombro'] };
+const memoTrios = new Map();
+/* Número fijo entre 0 y 1 según el texto: varía las opciones entre días, pero siempre da lo mismo para la misma sesión. */
+const azar = (t) => { let h = 7; for (const c of t) h = (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0; return (Math.imul(h ^ (h >>> 15), 2654435761) >>> 0) / 4294967296; };
+export function opcionesDe(l) {
+  const k = l.map((x) => x.id).join();
+  if (memoTrios.has(k)) return memoTrios.get(k);
+  const casa = l.some((x) => EJ[x.id].casa), usados = new Set(l.map((x) => x.id)), r = Object.fromEntries(l.map((x) => [x.id, [x.id]]));
+  const nota = (id, orig) => {
+    const a = EJ[id], b = EJ[orig], za = zonaDe(a.m), zb = zonaDe(b.m), eq = r[orig].map((q) => equipoDe(q).k);
+    if (za !== zb && !CERCA[zb]?.includes(za)) return -1;
+    return (za === zb ? 6 : 0) + (a.m === b.m ? 2 : 0) + (b.alt.includes(id) ? 1 : 0) + azar(id + k) * 2.5 - (EXIGENTES.has(id) ? 4 : 0) + (a.t === b.t ? 1 : 0) + (eq.includes(equipoDe(id).k) ? 0 : 3) + (!casa && r[orig].length === 2 && a.kg === 0 ? -0.5 : 0);
+  };
+  for (let v = 0; v < 2; v++) for (const { id: orig } of l) {
+    let mejor = null, max = 0;
+    for (const id of Object.keys(EJ)) {
+      if (usados.has(id) || (EJ[orig].t === 'k') !== (EJ[id].t === 'k') || (casa ? !enCasa(id) : EJ[id].casa)) continue;
+      const n = nota(id, orig);
+      if (n > max) { max = n; mejor = id; }
+    }
+    if (mejor) { usados.add(mejor); r[orig].push(mejor); }
+  }
+  memoTrios.set(k, r);
+  return r;
+}
+/* Ejercicio que se usa en un lugar de la sesión: el elegido ese día, el preferido o el original. */
+export function elegido(est, f, orig, l = []) {
+  const dia = est.rutinas.cambios[f]?.[orig], pref = f >= hoy() ? est.rutinas.preferidos[orig] : null;
+  return dia ?? (pref && !l.some((x) => x.id === pref) ? pref : orig);
+}
+/* La sesión tal como se hará: cada ejercicio con el reemplazo elegido y sus repeticiones propias. */
+export function sesionElegida(est, f) {
+  const sid = sesionDe(est, f), l = sid ? ejerciciosDe(sid, faseDe(est, f).n, modoDe(est, f) === 'casa') : [];
+  return l.map((x) => { const id = elegido(est, f, x.id, l); return { ...x, id, orig: x.id, reps: repsDe(x, id) }; });
+}
+/* Un reemplazo puede medirse distinto (segundos o reps) que el ejercicio original. */
+export const repsDe = (slot, id) => (id === slot.id ? slot.reps : EJ[id].r ?? (EJ[id].t === 'k' ? [10, 12] : EJ[slot.id].r || EJ[slot.id].t === 'k' ? [10, 12] : slot.reps));
 /* Minutos estimados: 45 s por serie más descansos y 45 s de cambio de máquina. */
 export const minutosFuerza = (l) => Math.round(l.reduce((s, x) => s + x.series * (45 + x.desc) + 45, 0) / 60);
 
@@ -414,6 +463,7 @@ export const ANIMO = [['energia', 'Energía', ['Baja', 'Media', 'Alta']], ['hamb
    alta = día desde el que cuenta, para no bajar el avance de los días anteriores. */
 export const HABITOS = [
   { id: 'peso', m: 'manana', nombre: 'Pesarse en ayunas', auto: true },
+  { id: 'medidas', m: 'manana', nombre: 'Medidas corporales de la semana', auto: true, opcional: true, semanal: true },
   { id: 'agua1', m: 'manana', nombre: 'Primera botella de agua', auto: true },
   { id: 'creatina', m: 'manana', nombre: 'Creatina diaria', sub: '3 a 5 g con agua, a la hora que te acomode', alta: '2026-12-29' },
   { id: 'mcd', m: 'manana', nombre: "Decidir si hoy toca break McDonald's" },
@@ -440,6 +490,7 @@ export function checklist(est, f) {
   const litros = (n) => `${fmt(n / 1000, n % 100 ? 2 : 1)} L`, kcalDe = (id) => (dia[id]?.length ? `${fmt(totales(dia[id]).kcal)} kcal` : 'Sin registro');
   const auto = {
     peso: [!!l.peso, false, l.peso ? `${fmt(l.peso, 1)} kg` : 'Sin registro'],
+    medidas: [!!l.medidas, false, l.medidas ? 'Listas por esta semana' : 'Una vez a la semana, no baja tu porcentaje'],
     agua1: [ml >= 500, ml > 0, `${litros(ml)} de 0,5 L`],
     almuerzo: [!!dia.almuerzo?.length, false, kcalDe('almuerzo')],
     agua2: [ml >= k.aguaMl / 2, ml > 0, `${litros(ml)} de ${litros(k.aguaMl / 2)}`],
@@ -450,7 +501,7 @@ export function checklist(est, f) {
     sueno: [x[4].ok, x[4].hay, l.sueno ? `${fmt(l.sueno, l.sueno % 1 ? 1 : 0)} h registradas` : 'La noche anterior']
   };
   const { ocultos } = k.habitos;
-  const lista = habitosDe(k).filter((h) => (h.desde ?? h.alta ?? f) <= f && !ocultos.includes(h.id)).map((h) => {
+  const lista = habitosDe(k).filter((h) => (!h.semanal || l.medidas || (f === hoy() && medidasPendientes(est, f))) && (h.desde ?? h.alta ?? f) <= f && !ocultos.includes(h.id)).map((h) => {
     const [ok, curso, sub] = h.auto ? auto[h.id] : [!!l.habitos?.[h.id], false, h.opcional ? 'Opcional, no baja tu porcentaje' : h.sub ?? ''];
     return { ...h, ok, curso, sub };
   });
