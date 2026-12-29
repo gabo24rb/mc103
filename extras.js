@@ -110,7 +110,7 @@ export function crearExtras(app) {
   /* ───────────── 2. Accesos rápidos ───────────── */
   function accesos() {
     const x = extraDia(est(), hoy()), t = (accion, tono, ico, n, d) => `<button type="button" class="acceso ${tono}" data-accion="${accion}"><i aria-hidden="true">${ico}</i><span><b>${n}</b><small class="num">${d}</small></span></button>`;
-    return `<section class="accesos" aria-label="Accesos rápidos">${t('plan-rapido', 'verde', '⚡', 'Hoy voy apretado', 'Plan rápido')}${t('me-pase', 'amarillo', '🌿', 'Me pasé hoy', '¿Qué hago?')}${t('extra', 'beige', '🎾', 'Actividad extra', x ? `+${fmt(x)} kcal sumadas a tu meta de hoy` : 'Suma pádel, caminata o un turno movido')}</section>`;
+    return `<section class="accesos" aria-label="Accesos rápidos">${t('plan-rapido', 'verde', '⚡', 'Hoy voy apretado', 'Plan rápido')}${t('me-pase', 'amarillo', '🌿', 'Me pasé hoy', '¿Qué hago?')}${t('recordatorios', 'beige', '🔔', 'Recordatorios', 'Avisos en tu calendario')}${t('extra', 'beige', '🎾', 'Actividad extra', x ? `+${fmt(x)} kcal sumadas a tu meta de hoy` : 'Suma pádel, caminata o un turno movido')}</section>`;
   }
 
   let express = 'pesas';

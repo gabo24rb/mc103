@@ -68,6 +68,8 @@ export const porDefecto = () => ({
     piso: 1850, protKg: 2, ventana: 7, aguaMl: 3500, vasoMl: 500, mcdMax: 4, suenoH: 7.5,
     habitos: { ocultos: [], propios: [] },    // propios: [{ id, nombre, m, desde }]
     fotos: { cada: 'quincena', ultima: null }, // recordatorio; las imágenes viven solo en IndexedDB
+    recordatorios: [['peso', '07:30', -1, 1, true], ['creatina', '09:00', -1, 1, true], ['agua', '16:00', -1, 1, false], ['entreno', '18:00', -1, 1, true], ['comidas', '21:00', -1, 1, true], ['dormir', '23:00', -1, 1, false], ['medidas', '09:00', 0, 1, true], ['foto', '09:15', 0, 2, false], ['respaldo', '20:00', 0, 2, true]].map(([id, h, d, cada, on]) => ({ id, h, d, cada, on })), // d: día 0–6 o −1 diario; cada: semanas
+    respaldo: null,                           // última vez que se exportó
     logros: {}                                // { medalla: fecha en que se encendió }
   },
   logs: {},                                   // { fecha: { peso, medidas, mision: { modo, hecho, hora }, agua, sueno, habitos, animo, extra: [{ tipo, min, int, kcal }] } }
@@ -129,6 +131,12 @@ export function sanear(crudo) {
     if (['semana', 'quincena', 'no'].includes(config.fotos.cada)) e.config.fotos.cada = config.fotos.cada;
     if (esFecha(config.fotos.ultima)) e.config.fotos.ultima = config.fotos.ultima;
   }
+  if (Array.isArray(config.recordatorios)) {
+    const hora = (r) => esObj(r) && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.h) && Number.isInteger(r.d) && r.d >= -1 && r.d <= 6, uno = (r) => ({ h: r.h, d: r.d, cada: r.cada === 2 ? 2 : 1, on: r.on === true });
+    e.config.recordatorios = [...e.config.recordatorios.map((b) => { const r = config.recordatorios.find((x) => x?.id === b.id); return hora(r) ? { id: b.id, ...uno(r) } : b; }),
+      ...config.recordatorios.filter((r) => hora(r) && /^r\d{1,20}$/.test(r.id) && texto(r.n, 60)).map((r) => ({ id: r.id, n: texto(r.n, 60), ...uno(r) }))];
+  }
+  if (esFecha(config.respaldo)) e.config.respaldo = config.respaldo;
   if (esObj(config.logros)) e.config.logros = Object.fromEntries(Object.entries(config.logros).filter(([, f]) => esFecha(f)));
   const campoPeso = CAMPOS_CUERPO[0];
   for (const [f, l] of Object.entries(o('logs'))) {
@@ -412,7 +420,7 @@ export function opcionesDe(l) {
 }
 /* Ejercicio que se usa en un lugar de la sesión: el elegido ese día, el preferido o el original. */
 export function elegido(est, f, orig, l = []) {
-  const dia = est.rutinas.cambios[f]?.[orig], pref = f >= hoy() ? est.rutinas.preferidos[orig] : null;
+  const dia = est.rutinas.cambios[f]?.[orig], pref = f >= hoy() || est.rutinas.registros[f]?.[est.rutinas.preferidos[orig]] ? est.rutinas.preferidos[orig] : null;
   return dia ?? (pref && !l.some((x) => x.id === pref) ? pref : orig);
 }
 /* La sesión tal como se hará: cada ejercicio con el reemplazo elegido y sus repeticiones propias. */
@@ -524,9 +532,11 @@ export function checklist(est, f) {
     sueno: [x[4].ok, x[4].hay, l.sueno ? `${fmt(l.sueno, l.sueno % 1 ? 1 : 0)} h registradas` : 'La noche anterior']
   };
   const { ocultos } = k.habitos;
-  const lista = habitosDe(k).filter((h) => (!h.semanal || l.medidas || (f === hoy() && medidasPendientes(est, f))) && (h.desde ?? h.alta ?? f) <= f && !ocultos.includes(h.id)).map((h) => {
+  const lista = habitosDe(k).filter((h) => (!h.semanal || l.medidas || l.habitos?.medidas || (f === hoy() && medidasPendientes(est, f))) && (h.desde ?? h.alta ?? f) <= f && !ocultos.includes(h.id)).map((h) => {
+    // Todo se puede marcar a mano, aunque no se haya anotado el dato.
+    if (h.auto && !auto[h.id][0] && l.habitos?.[h.id]) return { ...h, ok: true, manual: true, curso: false, sub: `Marcado a mano · ${auto[h.id][2]}` };
     const [ok, curso, sub] = h.auto ? auto[h.id] : [!!l.habitos?.[h.id], false, h.opcional ? 'Opcional, no baja tu porcentaje' : h.sub ?? ''];
-    return { ...h, ok, curso, sub };
+    return { ...h, ok, manual: !h.auto, curso, sub };
   });
   const base = lista.filter((h) => !h.opcional), n = base.filter((h) => h.ok).length;
   return { lista, n, total: base.length, pct: base.length ? n / base.length : 0 };
@@ -535,8 +545,8 @@ export function checklist(est, f) {
 export const META_RACHA = 0.8;
 export function racha(est) {
   let f = hoy(), n = 0;
-  if (checklist(est, f).pct < META_RACHA) f = sumarDias(f, -1);
-  while (est.logs[f] && checklist(est, f).pct >= META_RACHA) { n++; f = sumarDias(f, -1); }
+  if (!conDatos(est, f)) f = sumarDias(f, -1);
+  while (conDatos(est, f)) { n++; f = sumarDias(f, -1); }
   return n;
 }
 
@@ -628,21 +638,22 @@ export function proximaFoto(est, f = hoy()) {
   return sumarDias(lunesDe(ultima ? sumarDias(ultima, cada === 'semana' ? 4 : 11) : f), 6);
 }
 
-const conDatos = (est, f) => itemsDia(est, f).length > 0 || Object.values(est.logs[f] ?? {}).some((v) => (typeof v === 'object' && v ? Object.keys(v).length > 0 : !!v));
+/* Un día cuenta si tiene cualquier registro: comida, peso, agua, hábitos, series o lo que sea. */
+const conDatos = (est, f) => itemsDia(est, f).length > 0 || seriesHechas(est, f) > 0 || Object.entries(est.logs[f] ?? {}).some(([k, v]) => (k === 'mision' ? v.hecho : typeof v === 'object' && v ? Object.keys(v).length > 0 : !!v));
 export function mejorRacha(est) {
   let mejor = 0, n = 0, previo = null;
-  for (const f of Object.keys(est.logs).filter((x) => x <= hoy()).sort()) {
-    n = checklist(est, f).pct >= META_RACHA ? (previo === sumarDias(f, -1) ? n + 1 : 1) : 0;
+  for (const f of [...new Set([...Object.keys(est.logs), ...Object.keys(est.comidas.dias), ...Object.keys(est.rutinas.registros)])].filter((x) => x <= hoy()).sort()) {
+    n = conDatos(est, f) ? (previo === sumarDias(f, -1) ? n + 1 : 1) : 0;
     previo = f; mejor = Math.max(mejor, n);
   }
   return mejor;
 }
 /* Medallas calculadas siempre desde los registros: [{ id, ico, n, d, v, meta, u, ok }]. */
 export function medallas(est) {
-  const h = hoy(), reg = [...new Set([...Object.keys(est.logs), ...Object.keys(est.comidas.dias)])].filter((f) => f <= h && conDatos(est, f)).sort();
+  const h = hoy(), reg = [...new Set([...Object.keys(est.logs), ...Object.keys(est.comidas.dias), ...Object.keys(est.rutinas.registros)])].filter((f) => f <= h && conDatos(est, f)).sort();
   const max = est.config.mcdMax, cuenta = (l, k) => l.reduce((o, f) => { o[k(f)] = (o[k(f)] ?? 0) + 1; return o; }, {});
-  // Semana bajo control: ya terminó, tiene comida anotada 5 días o más y no pasó el máximo.
-  const conComida = cuenta(reg.filter((f) => itemsDia(est, f).length), lunesDe), enControl = ([l, n]) => n >= 5 && (est.comidas.mcd[l] ?? 0) <= max;
+  // Semana bajo control: ya terminó, tiene algún registro y no pasó el máximo.
+  const conComida = cuenta(reg, lunesDe), enControl = ([l]) => (est.comidas.mcd[l] ?? 0) <= max;
   const cerrada = Object.entries(conComida).some((x) => sumarDias(x[0], 6) < h && enControl(x));
   const pesos = pesajes(est).filter((f) => f <= h).map((f) => est.logs[f].peso), baja = pesos.length ? Math.max(0, est.perfil.pesoInicial - Math.min(...pesos)) : 0;
   // Mes cerrado: mes calendario terminado con registros en 80% de sus días.
@@ -652,8 +663,8 @@ export function medallas(est) {
   return [
     x('semana', '🌱', 'Primera semana', '7 días con registros', reg.length, 7, 'días'),
     x('entrenos', '💪', '10 entrenos', 'Marca 10 entrenamientos completos', Object.keys(est.logs).filter((f) => est.logs[f].mision?.hecho).length, 10, 'entrenos'),
-    x('mcd', '🍔', `${max}/${max} McDonald's bajo control`, `Cierra una semana con máximo ${max} breaks y 5 días de comida anotados`, (est.comidas.mcd[lunesDe(h)] ?? 0) > max ? 0 : Math.min(5, conComida[lunesDe(h)] ?? 0), 5, 'días', cerrada),
-    x('racha', '🔥', 'Racha 7 días', '7 días seguidos con 80% del checklist', mejorRacha(est), 7, 'días'),
+    x('mcd', '🍔', `${max}/${max} McDonald's bajo control`, `Cierra una semana con máximo ${max} breaks`, (est.comidas.mcd[lunesDe(h)] ?? 0) > max ? 0 : conComida[lunesDe(h)] ? difDias(lunesDe(h), h) + 1 : 0, 7, 'días', cerrada),
+    x('racha', '🔥', 'Racha 7 días', 'Anota algo 7 días seguidos', mejorRacha(est), 7, 'días'),
     x('kilos', '⚖️', 'Primeros −5 kg', 'Baja 5 kg desde tu peso inicial', Math.round(baja * 10) / 10, 5, 'kg'),
     x('mes', '🗓️', 'Mes cerrado', 'Termina un mes con registros en 80% de sus días', meses[mes] ?? 0, pide(mes), 'días', mesOk)
   ];
