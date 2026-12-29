@@ -29,7 +29,7 @@ export function crearAsistente(app) {
     if (h >= 21) l.push(['Prepárate para dormir 7 a 8 horas.', b('Ver checklist', 'ir', { tab: 'hoy', sub: 'checklist' })]);
     return l;
   }
-  const siguiente = () => pendientes()[0]?.[0].replace(/<[^>]+>/g, '') ?? 'Vas al día. Pregúntame lo que quieras.';
+  const siguiente = () => pendientes()[0] ?? ['Vas al día. Pregúntame lo que quieras.', b('Preguntar', 'asistente')];
 
   /* ── Búsquedas por nombre ── */
   const VACIAS = new Set('como cual cuales cuanto cuanta cuantos cuantas hago hacer hace para por con los las del una uno unos que puedo comer tiene tienen kcal caloria calorias proteina proteinas ejercicio ejercicios peso maquina ocupada cambio cambiar tecnica serie series repeticion repeticiones hoy manana dia mi el la en de se me toca reemplazo reemplazar gramos cerveza'.split(' '));

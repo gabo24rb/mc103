@@ -2,7 +2,7 @@
    IMPORTANTE: subir el número de CACHE en cada publicación; así el teléfono
    descarga el conjunto completo de archivos nuevos y nunca mezcla versiones. */
 const PREFIJO = 'mc103-';
-const CACHE = 'mc103-v12';
+const CACHE = 'mc103-v13';
 const IMAGENES = 'mc103-img-1';                        // ilustraciones: no cambian en cada versión
 const ARCHIVOS = [
   './', 'index.html', 'styles.css', 'app.js', 'motor.js', 'esquemas.js', 'extras.js', 'asistente.js', 'recordatorios.js', 'data-workouts.js', 'data-foods.js',

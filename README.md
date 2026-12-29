@@ -6,7 +6,7 @@ HTML, CSS y JavaScript puro: sin frameworks, npm ni compilación.
 ## Publicar
 
 Settings → Pages → *Deploy from a branch* → rama `main`, carpeta `/ (root)`.
-En cada publicación sube el número de `CACHE` en `sw.js` (`mc103-v12` → `mc103-v13`, y el mismo valor en `VERSION` de `app.js`); si no, los teléfonos siguen usando la versión guardada.
+En cada publicación sube el número de `CACHE` en `sw.js` (`mc103-v13` → `mc103-v14`, y el mismo valor en `VERSION` de `app.js`); si no, los teléfonos siguen usando la versión guardada.
 
 ## Probar en local
 
