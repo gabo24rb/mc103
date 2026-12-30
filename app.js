@@ -3,8 +3,8 @@ import { ALIMENTOS, CATEGORIAS, COMBOS, COMIDAS, EJEMPLOS } from './data-foods.j
 import { CALENTAMIENTO, CARDIO_CASA, DISCOS, EJ, ESTIRAMIENTO, IMAGENES, MODOS, REGLAS, SESIONES, enCasa, equipoDe, imagenDe } from './data-workouts.js';
 import {
   ANIMO, CAMPOS_CONFIG, CAMPOS_CUERPO, CAMPOS_MEDIDAS, DIAS, HABITOS, SECTORES, esquemaEj, habitosDe, sector, MESES, META_RACHA, MOMENTOS, PARTES, TODOS, altaProteina, bajaKcal, cargar, checklist, clave, cumplimiento, diaSemana, difDias,
-  NOTA_MAX, calcularDiscos, cargaDe, focoSemana, resumenSemana, GASTO, gastoReal, pesoComiendo, cambioTendencia, serieTendencia, tendenciaEn, tramosPeso, mejorQue, record, records, serieTxt, ejerciciosDe, elegido, opcionesDe, repsDe, sesionElegida, ultimaMedida, esFecha, esc, faseDe, fases, fechaCorta, fmt, fotosDB, grasaNavy, grasas, grupo, guardarEstado, hoy, itemsDia, kcalExtra, EXTRAS, extraDia, ajusteSuave, medallas, mejorRacha, proximaFoto, tendencia,
-  leerNum, lunesDe, mayor, medidasActuales, metasDia, metasMacros, metasPara, minutosFuerza, modoDe, movimiento, pesajes, pesoActual, pesoIdeal, pesoMeta,
+  NOTA_MAX, calcularDiscos, cargaDe, focoSemana, resumenSemana, GASTO, gastoReal, pesoComiendo, cambioTendencia, serieTendencia, tendenciaEn, tramosPeso, mejorQue, record, records, serieTxt, ejerciciosDe, elegido, opcionesDe, repsDe, sesionElegida, ultimaMedida, esFecha, esc, faseDe, fases, fechaCorta, fechaLarga, fmt, fotosDB, grasaNavy, grasas, grupo, guardarEstado, hoy, itemsDia, kcalExtra, EXTRAS, extraDia, ajusteSuave, medallas, mejorRacha, proximaFoto, tendencia,
+  leerNum, lunesDe, mayor, medidasActuales, metasDia, metasMacros, metasPara, minutosFuerza, modoDe, movimiento, pesajes, pesajesPrevios, pesoActual, pesoIdeal, pesoMeta,
   pesoPromedio, proteinaMeta, proyeccion, racha, ritmo, sanear, semaforo, semanas, sesionDe, sugerencia, sumarDias, tipoDia, tmb, totales, valido, volumen
 } from './motor.js';
 import { aros, barra, cajita, chip, datos, dona, esfera, grafico, leerGrafico, mini, pildoras, punto } from './esquemas.js';
@@ -406,6 +406,28 @@ function abrirMas() {
     ${rec.length ? `<h3 class="mt">Repetir en ${COMIDAS.find((m) => m.id === com).nombre.toLowerCase()}</h3><div class="rapidos">${rec.map((r, i) => `<button type="button" data-accion="desde-mas" data-que="rapido-rec" data-i="${i}"><span>${esc(r.nombre)}</span><small class="num">${esc(r.cant)} · ${fmt(r.kcal)} kcal</small></button>`).join('')}</div>` : ''}
     <h3 class="mt" style="margin-bottom:8px">También puedes</h3>${X.accesos()}`);
 }
+/* Primer pesaje oficial: fija el punto de partida (peso y medidas) y conserva el peso meta. */
+const lineaOficial = () => { const f = estado.perfil.oficial; return `<div class="fila sep"><span class="suave">${f ? `Partida oficial: <b>${fmt(estado.perfil.pesoInicial, 1)} kg</b>, ${fechaCorta(f)}` : '¿Es tu primer pesaje oficial?'}</span><button type="button" class="btn chico" data-accion="oficial">${f ? 'Cambiar' : 'Marcarlo'}</button></div>`; };
+const avisoOficial = () => (!estado.perfil.oficial && hoy() <= estado.config.inicio ? '<button type="button" class="aviso-foto" data-accion="oficial"><i aria-hidden="true">⚖️</i><span><b>Marca tu primer pesaje oficial</b><small>Será tu punto de partida</small></span><b aria-hidden="true">›</b></button>' : '');
+function abrirOficial({ f = estado.perfil.oficial ?? hoy(), peso = estado.logs[f]?.peso } = {}) {
+  abrirHoja('Primer pesaje oficial', `<form data-form="oficial" novalidate><div class="campos"><label class="campo">Día<input type="date" name="f" max="${hoy()}" value="${f}"></label><label class="campo">Peso en ayunas (kg)<input name="peso" inputmode="decimal" autocomplete="off" value="${coma(peso)}" placeholder="Ej. 114,6"></label><label class="campo todo">Peso meta (kg)<input name="meta" inputmode="decimal" autocomplete="off" value="${coma(Math.round(pesoMeta(estado) * 10) / 10)}"></label></div>
+    <p class="nota verde mt num" id="oficial-baja"></p>
+    <ul class="como mt"><li>Tus medidas ya anotadas quedan como medidas de partida de ese día.</li><li>Si hay pesajes anteriores, se guardan como prueba y no cuentan para tu tendencia.</li><li>Tu inicio oficial sigue siendo el ${fechaLarga(estado.config.inicio)}.</li></ul>
+    <p class="error" role="alert"></p><button class="btn pri ancho">Guardar como punto de partida</button></form>`);
+  bajaOficial();
+}
+function bajaOficial() {
+  const e = $('[data-form=oficial]').elements, baja = Math.round((leerNum(e.peso.value, 1) - leerNum(e.meta.value, 1)) * 10) / 10;
+  $('#oficial-baja').textContent = baja > 0 ? `Tu meta será bajar ${fmt(baja, 1)} kg.` : 'Completa tu peso y tu peso meta.';
+}
+/* Enlace #oficial/AAAA-MM-DD/kg: abre la hoja con los datos puestos. Lo que va tras # no sale del teléfono. */
+function enlaceOficial() {
+  const [q, f, v] = location.hash.slice(1).split('/'), peso = Number(v);
+  if (q !== 'oficial' || !estado.perfil.onboarding) return false;
+  history.replaceState(null, '', '#hoy/resumen');
+  abrirOficial({ ...(esFecha(f) && f <= hoy() && { f }), ...(valido(CAMPOS_CUERPO[0], peso) && { peso }) });
+  return true;
+}
 function abrirDato(id) {
   const l = estado.logs[fDia()] ?? {}, de = ui.ayer ? ` de ${ui.ayer === ayer() ? 'ayer' : fechaCorta(ui.ayer)}` : ' de hoy';
   abrirHoja(id === 'peso' ? `Peso${de}` : `Sueño${de}`, `${id === 'peso' ? formLinea('peso', 'peso-rap', `Peso en kg, ej. ${fmt(pesoActual(estado), 1)}`, '', !!l.peso) : formLinea('sueno', 'sueno-rap', 'Horas dormidas, ej. 7,5', '', !!l.sueno)}<p class="suave mt">${id === 'peso' ? (l.peso ? `Ya anotaste ${fmt(l.peso, 1)} kg. ` : '') + 'Idealmente en ayunas y después de ir al baño.' : (l.sueno ? `Ya anotaste ${kg(l.sueno)} horas. ` : '') + `Tu meta es de ${kg(estado.config.suenoH)} horas.`}</p>`);
@@ -485,7 +507,7 @@ const VISTAS = {
     ${tarjetaDia(f)}
     ${pasado ? '' : sigue()}
     ${tarjetaEntreno(f)}
-    ${pasado ? '' : `${avisoSemana()}${X.avisoFoto()}${R.avisoRespaldo()}`}
+    ${pasado ? '' : `${avisoOficial()}${avisoSemana()}${X.avisoFoto()}${R.avisoRespaldo()}`}
     <div id="lista-dia" class="titulo-lista"><div class="fila"><h2>${c.total && c.n === c.total ? '¡Día completo!' : pasado ? `Checklist ${ui.ayer === ayer() ? 'de ayer' : `del ${fechaCorta(f)}`}` : 'Checklist de hoy'}</h2><span class="num"><b>${c.n}</b> <span class="suave">de ${c.total}</span></span></div>${barra(c.n, c.total, c.pct >= META_RACHA ? 'verde' : 'amarillo', 'Checklist')}${extra ? `<p class="mt">${chip('+1 extra: pádel', 'verde')}</p>` : ''}</div>
     ${MOMENTOS.map(([m, nombre, ico]) => { const hs = c.lista.filter((h) => h.m === m), base = hs.filter((h) => !h.opcional), ok = base.filter((h) => h.ok).length, key = `mom-${m}`;
       return `<details class="tarjeta acordeon" data-k="${key}"${abierto(key)}><summary><span class="titulo-ico"><i>${ico}</i>${nombre}</span>${chip(`${ok}/${base.length}`, base.length && ok === base.length ? 'verde' : ok ? 'amarillo' : 'beige')}</summary>${hs.length ? `<ul class="habitos">${hs.map((h) => filaHabito(h, l)).join('')}</ul>` : '<p class="suave cuerpo">No hay hábitos visibles aquí.</p>'}</details>`; }).join('')}
@@ -646,8 +668,9 @@ const VISTAS = {
       ${pts.length ? grafico({ desde: l[0], hasta: l[6], ejeX: l.map((d, i) => [d, L7[i]]), aria: `Peso de la semana, promedio ${fmt(prom, 1)} kg`, capas: [{ nombre: 'Promedio', tono: 'beige', raya: true, fin: true, pts: l.map((f) => ({ f, v: prom })) }, { nombre: 'Peso', tono: 'verde', puntos: true, pts }] }) : `<p class="suave mt">Sin pesajes esta semana.</p>${lunes === lunesDe(hoy()) ? '<button type="button" class="btn pri mt" data-accion="ir" data-tab="hoy" data-sub="checklist">Registrar peso</button>' : ''}`}</section>`;
   },
   'progreso/peso'() {
+    const previos = pesajesPrevios(estado);
     const k = estado.config, ps = pesajes(estado).filter((f) => f <= hoy()), serie = serieTendencia(estado).filter((p) => p.f <= hoy()), reg = estado.logs[hoy()]?.peso;
-    const anotar = `<section class="tarjeta"><h2>${reg ? `Hoy anotaste ${fmt(reg, 1)} kg` : 'Peso de hoy'}</h2>${formLinea('peso', 'peso-prog', `Peso en kg, ej. ${fmt(pesoActual(estado), 1)}`, '', !!reg)}</section>`;
+    const anotar = `<section class="tarjeta"><h2>${reg ? `Hoy anotaste ${fmt(reg, 1)} kg` : 'Peso de hoy'}</h2>${formLinea('peso', 'peso-prog', `Peso en kg, ej. ${fmt(pesoActual(estado), 1)}`, '', !!reg)}${lineaOficial()}</section>`;
     if (!ps.length) return `${anotar}<section class="tarjeta c"><h2>Tu tendencia parte con el primer pesaje</h2><p class="suave mt">La balanza sube y baja por agua, sal y comida. Aquí verás tu peso sin esos saltos y la meta dividida en tramos cortos.</p></section>${X.tarjetaRitmo()}${tarjetaGasto(null)}`;
     const act = serie.at(-1).v, dif = estado.logs[ps.at(-1)].peso - act, cambio = (n) => { const c = cambioTendencia(estado, n); return c === null ? '—' : Math.abs(c) < 0.05 ? '0,0' : `${c > 0 ? '+' : '−'}${fmt(Math.abs(c), 1)}`; };
     const ini = Math.round((act - estado.perfil.pesoInicial) * 10) / 10, dice = Math.abs(dif) < 0.3 ? 'La balanza y tu tendencia van casi iguales.' : dif > 0 ? `La balanza marcó ${fmt(dif, 1)} kg más que tu tendencia. Un salto así suele ser agua, sal o comida, no grasa.` : `La balanza marcó ${fmt(-dif, 1)} kg menos que tu tendencia. Parte puede ser agua: si se mantiene, la tendencia baja también.`;
@@ -665,7 +688,7 @@ const VISTAS = {
     ${X.tarjetaRitmo()}
     ${tarjetaGasto(act)}
     ${cajita('¿Cómo se calcula la tendencia?', 'Junta tus pesajes de los últimos 28 días y da más importancia a los recientes, así un día alto la mueve poco. No hace falta pesarte todos los días, pero con 3 o más por semana es más confiable. Tus calorías siguen usando el promedio de siempre.')}
-    ${ps.length ? `<details class="tarjeta acordeon" data-k="pesos"${abierto('pesos')}><summary>Historial de pesajes (${ps.length})</summary><ul class="lista num pesos">${[...ps].reverse().map((f) => `<li><span>${fechaCorta(f)} ${f.slice(0, 4)}</span><span><b>${fmt(estado.logs[f].peso, 1)} kg</b> <small>tendencia ${fmt(serie.find((p) => p.f === f).v, 1)}</small> <button type="button" class="btn txt" data-accion="borrar-log" data-f="${f}" data-k="peso" aria-label="Borrar peso del ${fechaCorta(f)}">✕</button></span></li>`).join('')}</ul></details>` : ''}`;
+    ${ps.length ? `<details class="tarjeta acordeon" data-k="pesos"${abierto('pesos')}><summary>Historial de pesajes (${ps.length})</summary><ul class="lista num pesos">${[...ps].reverse().map((f) => `<li><span>${fechaCorta(f)} ${f.slice(0, 4)}</span><span><b>${fmt(estado.logs[f].peso, 1)} kg</b> <small>tendencia ${fmt(serie.find((p) => p.f === f).v, 1)}</small> <button type="button" class="btn txt" data-accion="borrar-log" data-f="${f}" data-k="peso" aria-label="Borrar peso del ${fechaCorta(f)}">✕</button></span></li>`).join('')}${previos.reverse().map((f) => `<li class="suave"><span>${fechaCorta(f)} ${f.slice(0, 4)}</span><span>${fmt(estado.logs[f].peso, 1)} kg <small>de prueba, no cuenta</small></span></li>`).join('')}</ul></details>` : ''}`;
   },
   'progreso/mensual'() {
     const mes = ui.mes ?? hoy().slice(0, 7), [a, m] = mes.split('-').map(Number), n = new Date(Date.UTC(a, m, 0)).getUTCDate(), l = Array.from({ length: n }, (_, i) => `${mes}-${String(i + 1).padStart(2, '0')}`), hueco = (diaSemana(l[0]) + 6) % 7;
@@ -855,7 +878,7 @@ function ir(tab, sub) {
   render(true);
   if (lista) $('#lista-dia').scrollIntoView({ block: 'start' });
 }
-addEventListener('popstate', () => { if (hoja.open) hoja.close(); if (leerRuta()) render(true); });
+addEventListener('popstate', () => { if (hoja.open) hoja.close(); if (!enlaceOficial() && leerRuta()) render(true); });
 let relojToast;
 function toast(msg, etiqueta, fn, ms = 5000) {
   const t = $('#toast');
@@ -918,10 +941,11 @@ function leerDatos(form) {
     Object.assign(est.config, { inicio: e.inicio.value, meta: e.meta.value });
     est.rutinas.semana = est.rutinas.semana.map((_, d) => e[`dia${d}`].value);
   }
-  const min = 18.5 * (est.perfil.altura / 100) ** 2;
+  const min = pesoMinimo(est.perfil.altura);
   if (est.perfil.metaKg > 0 && pesoMeta(est) < min) return { campo: e['perfil.metaKg'], error: `Esa meta queda bajo un peso saludable para tu altura (mínimo ${fmt(Math.ceil(min))} kg).` };
   return { est };
 }
+const pesoMinimo = (cm) => 18.5 * (cm / 100) ** 2;
 function mostrarError(form, r) {
   form.querySelectorAll('[aria-invalid]').forEach((i) => i.removeAttribute('aria-invalid'));
   $('.error', form).textContent = r?.error ?? '';
@@ -1019,6 +1043,7 @@ const ACCIONES = {
   tab: (d) => ir(d.tab, SUBS[d.tab][0][0]),
   ruta: (d) => ir(...d.id.split('/')), mas: abrirMas, dato: (d) => abrirDato(d.id),
   'desde-mas'({ que, ...d }, b) { hoja.close(); ACCIONES[que](d, b); },
+  oficial: () => abrirOficial(),
   'ver-agua'() { ui.abiertos.add('agua'); render(); $('[data-k=agua]').scrollIntoView({ block: 'center' }); },
   'dia-mover'(d) { const f = sumarDias(fDia(), Number(d.n)); ui.ayer = f < hoy() && f; limpiarCampos(); render(); },
   ir: (d) => ir(d.tab, d.sub), nada() {},
@@ -1224,8 +1249,23 @@ const FORMS = {
     logDe(fDia()).peso = v;
     // Si nunca confirmó su peso inicial, el primer pesaje real pasa a ser el punto de partida.
     if (!estado.perfil.pesoConfirmado) Object.assign(estado.perfil, { pesoInicial: v, pesoConfirmado: true });
+    // Corregir el peso del día oficial mueve la partida, no el peso meta.
+    if (fDia() === estado.perfil.oficial && v > pesoMeta(estado)) Object.assign(estado.perfil, { metaKg: Math.round((v - pesoMeta(estado)) * 10) / 10, pesoInicial: v });
     form.elements.peso.value = ''; form.elements.peso.blur(); if (hoja.contains(form)) hoja.close();
     if (guardar('logs', 'perfil')) toast(`Peso guardado: ${fmt(v, 1)} kg. Tu tendencia: ${fmt(tendenciaEn(estado, hoy()) ?? v, 1)} kg.`);
+    render();
+  },
+  oficial(form) {
+    const e = form.elements, f = e.f.value, v = leerNum(e.peso.value, 1), meta = leerNum(e.meta.value, 1), min = pesoMinimo(estado.perfil.altura);
+    if (!esFecha(f) || f > hoy()) return mostrarError(form, { campo: e.f, error: 'Elige un día hasta hoy.' });
+    if (!valido(CAMPOS_CUERPO[0], v)) return mostrarError(form, { campo: e.peso, error: 'Ingresa tu peso en kg, por ejemplo 114,6.' });
+    if (!(meta < v)) return mostrarError(form, { campo: e.meta, error: 'Tu peso meta tiene que ser menor que tu peso de partida.' });
+    if (meta < min) return mostrarError(form, { campo: e.meta, error: `Esa meta queda bajo un peso saludable para tu altura (mínimo ${fmt(Math.ceil(min))} kg).` });
+    const antes = structuredClone({ perfil: estado.perfil, log: estado.logs[f] }), medidas = medidasActuales({ ...estado, logs: Object.fromEntries(Object.entries(estado.logs).filter(([d]) => d <= f)) });
+    Object.assign(logDe(f), { peso: v, medidas });
+    Object.assign(estado.perfil, { pesoInicial: v, metaKg: Math.round((v - meta) * 10) / 10, pesoConfirmado: true, oficial: f, medidas: { ...medidas } });
+    hoja.close();
+    if (guardar('logs', 'perfil')) toast(`Punto de partida: ${fmt(v, 1)} kg.`, 'Deshacer', () => { estado.perfil = antes.perfil; if (antes.log) estado.logs[f] = antes.log; else delete estado.logs[f]; guardar('logs', 'perfil'); render(); }, 7000);
     render();
   },
   sueno(form) {
@@ -1320,6 +1360,7 @@ document.addEventListener('input', (ev) => {
   const t = ev.target;
   if (t.id === 'q') { ui.q = t.value; $('#q-off').hidden = !ui.q.trim(); pintarLocales(); return; }
   if (t.id === 'plato-q') return filtrarPlato(t.value);
+  if (t.closest('[data-form=oficial]')) return bajaOficial();
   if (t.id === 'disco-total') { const v = leerNum(t.value, 2); disco.total = v > 0 && v <= 600 ? v : 0; pintarDiscos(); return; }
   if (t.id === 'disco-barra') { const v = leerNum(t.value, 2); if (v >= 0 && v <= 60) { estado.rutinas.barras[disco.id] = v; guardar('rutinas'); pintarDiscos(); } return; }
   if (t.id === 'exacto') {
@@ -1387,16 +1428,19 @@ Object.assign(VISTAS, X.VISTAS); Object.assign(ACCIONES, X.ACCIONES); Object.ass
 render();
 if (location.hash === '#hoy/checklist') $('#lista-dia').scrollIntoView({ block: 'start' });
 X.vigilar(2500);
-if (!estado.perfil.onboarding) abrirOnboarding();
+if (!estado.perfil.onboarding) abrirOnboarding(); else enlaceOficial();
 navigator.storage?.persist?.().catch(() => {});
 
 /* Debe coincidir con CACHE en sw.js. */
-const VERSION = 'mc103-v13';
+const VERSION = 'mc103-v14';
 if ('serviceWorker' in navigator) {
   // La versión nueva se activa sola (skipWaiting) y la página se recarga una vez para usarla.
-  const habia = !!navigator.serviceWorker.controller;
+  let habia = !!navigator.serviceWorker.controller;
   let recargando = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (habia && !recargando) { recargando = true; location.reload(); } });
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!habia) { habia = true; return; }                  // primera instalación: no hay nada que recargar
+    if (!recargando) { recargando = true; location.reload(); }
+  });
   // Si el cambio ocurrió mientras esta página cargaba, el aviso se pierde: se pregunta la versión y se recarga una sola vez.
   navigator.serviceWorker.addEventListener('message', ({ data }) => {
     if (!data?.version || data.version === VERSION || recargando || sessionStorage.getItem('mc103.recarga') === data.version) return;
@@ -1407,7 +1451,8 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
     // Una versión nueva puede quedar en espera si la anterior tenía una petición a medias: se le insiste.
     const activar = () => reg.waiting?.postMessage({ activar: true });
-    [1500, 4000, 10000, 30000].forEach((ms) => setTimeout(activar, ms));
+    const insistir = () => [1500, 4000, 10000, 30000].forEach((ms) => setTimeout(activar, ms));
+    insistir(); reg.addEventListener('updatefound', insistir);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { activar(); reg.update().catch(() => {}); } });
     // Las ilustraciones se guardan aparte, en segundo plano, para verlas sin conexión.
     navigator.serviceWorker.ready.then((r) => r.active?.postMessage({ imagenes: IMAGENES }));

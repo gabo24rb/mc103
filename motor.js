@@ -124,6 +124,8 @@ export function sanear(crudo) {
   if (typeof perfil.experiencia === 'string') e.perfil.experiencia = perfil.experiencia.slice(0, 120);
   e.perfil.pesoConfirmado = perfil.pesoConfirmado === true;
   e.perfil.onboarding = perfil.onboarding === true;
+  // Día del primer pesaje oficial; los anteriores no cuentan para la tendencia.
+  if (esFecha(perfil.oficial)) e.perfil.oficial = perfil.oficial;
   if (esFecha(config.inicio) && esFecha(config.meta) && config.inicio < config.meta) Object.assign(e.config, { inicio: config.inicio, meta: config.meta });
 
   if (esObj(config.habitos)) {
@@ -256,7 +258,10 @@ export function grasaNavy({ sexo, altura }, cintura, cuello, cadera) {
   const v = 495 / den - 450;
   return v > 0 && v < 75 ? v : null;
 }
-export const pesajes = (est) => Object.keys(est.logs).filter((f) => est.logs[f].peso).sort();
+const conPeso = (est) => Object.keys(est.logs).filter((f) => est.logs[f].peso).sort();
+/* Los pesajes que cuentan: desde el primero oficial, si ya se marcó. */
+export const pesajes = (est) => conPeso(est).filter((f) => !est.perfil.oficial || f >= est.perfil.oficial);
+export const pesajesPrevios = (est) => (est.perfil.oficial ? conPeso(est).filter((f) => f < est.perfil.oficial) : []);
 export function pesoActual(est, f = hoy()) {
   const u = pesajes(est).filter((x) => x <= f).pop();
   return u ? est.logs[u].peso : est.perfil.pesoInicial;
@@ -649,7 +654,7 @@ export function resumenSemana(est, lunes, h = hoy()) {
   const prom = (v) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
   const con = cerrados.filter((f) => itemsDia(est, f).length), dias = con.map((f) => ({ f, ...totales(itemsDia(est, f)) })).filter((d) => d.kcal >= k.piso * 0.6);
   const entreno = (f) => modoDe(est, f) !== 'descanso' && (!!est.logs[f]?.mision?.hecho || Object.values(est.rutinas.registros[f] ?? {}).some((r) => r.s.some((s) => s.ok)));
-  const ps = pesajes(est), pesos = l.filter((f) => est.logs[f]?.peso), fin = pesos.at(-1), antes = sumarDias(lunes, -1);
+  const ps = pesajes(est), pesos = ps.filter((f) => l.includes(f)), fin = pesos.at(-1), antes = sumarDias(lunes, -1);
   const agua = cerrados.map((f) => est.logs[f]?.agua ?? 0).filter(Boolean), sueno = l.map((f) => est.logs[f]?.sueno ?? 0).filter(Boolean), v = volumen(est, lunes);
   return {
     lunes, cerrados: cerrados.length, comida: dias.length, cortos: con.length - dias.length,
